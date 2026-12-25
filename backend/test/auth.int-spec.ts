@@ -80,10 +80,20 @@ describe('Authentication (integration)', () => {
     );
   });
 
-  it('limits repeated sign-in attempts', async () => {
-    const attempt = () => t.http().post('/api/auth/login').send({ email: 'a@b.co', password: 'x' });
+  it.each([
+    ['one address', () => '10.0.0.1', (i: number) => `user${i}@example.com`],
+    ['one account from many addresses', (i: number) => `10.0.1.${i}`, () => 'target@example.com'],
+  ])('limits password guesses for %s', async (_name, address, email) => {
     const statuses: number[] = [];
-    for (let i = 0; i < 12; i += 1) statuses.push((await attempt()).status);
-    expect(statuses).toContain(429);
+    for (let i = 0; i < 11; i += 1) {
+      const { status } = await t
+        .http()
+        .post('/api/auth/login')
+        .set('X-Forwarded-For', address(i))
+        .send({ email: email(i), password: 'x' });
+      statuses.push(status);
+    }
+    expect(statuses.slice(0, 10)).toEqual(Array(10).fill(401));
+    expect(statuses[10]).toBe(429);
   });
 });

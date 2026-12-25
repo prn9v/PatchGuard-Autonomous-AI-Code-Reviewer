@@ -11,6 +11,7 @@ Object.assign(process.env, {
   REDIS_URL: testRedisUrl(),
   QUEUE_PREFIX: 'patchguard-test',
   JWT_SECRET: 'integration-test-secret-integration-test',
+  TRUST_PROXY_HOPS: '1',
   FRONTEND_URL: 'http://localhost:3000',
   GITHUB_APP_ID: '1234',
   GITHUB_APP_SLUG: 'patchguard-test',

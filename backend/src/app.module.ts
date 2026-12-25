@@ -7,6 +7,7 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
 import { createValidationPipe } from './common/pipes/validation.pipe';
+import { THROTTLERS } from './common/guards/throttling';
 import { AppConfigModule } from './config/config.module';
 import type { AppConfig } from './config/configuration';
 import { AuthModule } from './modules/auth/auth.module';
@@ -26,7 +27,7 @@ import { APP_CONFIG } from './shared/constants/injection-tokens';
     AppConfigModule,
     PrismaModule,
     RedisModule,
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
+    ThrottlerModule.forRoot(THROTTLERS),
     BullModule.forRootAsync({
       inject: [APP_CONFIG],
       useFactory: (config: AppConfig) => ({
