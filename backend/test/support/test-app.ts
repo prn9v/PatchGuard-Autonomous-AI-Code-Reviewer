@@ -1,0 +1,105 @@
+import { randomUUID } from 'node:crypto';
+import { getQueueToken } from '@nestjs/bullmq';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import type { Queue } from 'bullmq';
+import request from 'supertest';
+import { AppModule } from '../../src/app.module';
+import { configureApp, setupSwagger } from '../../src/app.setup';
+import { AuthService } from '../../src/modules/auth/auth.service';
+import { PrismaService } from '../../src/prisma/prisma.service';
+import { WEBHOOK_QUEUE } from '../../src/shared/constants/webhooks';
+import { signWebhookBody } from '../../src/shared/utils/webhook-signature';
+import { TEST_WEBHOOK_SECRET } from './constants';
+import { FakeGithub } from './fake-github';
+
+export interface Session {
+  id: string;
+  token: string;
+}
+
+/** The whole application on real PostgreSQL and Redis. Only GitHub is replaced. */
+export class TestApp {
+  private constructor(
+    readonly app: NestExpressApplication,
+    readonly github: FakeGithub,
+    readonly prisma: PrismaService,
+    readonly queue: Queue,
+  ) {}
+
+  static async create(): Promise<TestApp> {
+    const github = new FakeGithub();
+    const url = await github.start();
+    process.env.GITHUB_API_URL = url;
+    process.env.GITHUB_WEB_URL = url;
+
+    const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const app = module.createNestApplication<NestExpressApplication>({ bodyParser: false });
+    app.useLogger(false);
+    configureApp(app);
+    setupSwagger(app);
+    await app.init();
+    return new TestApp(app, github, app.get(PrismaService), app.get<Queue>(getQueueToken(WEBHOOK_QUEUE)));
+  }
+
+  async reset(): Promise<void> {
+    this.github.reset();
+    await this.prisma.$transaction([
+      this.prisma.webhookEvent.deleteMany(),
+      this.prisma.repository.deleteMany(),
+      this.prisma.githubInstallation.deleteMany(),
+      this.prisma.user.deleteMany(),
+    ]);
+  }
+
+  async close(): Promise<void> {
+    await this.queue.obliterate({ force: true });
+    await this.app.close();
+    await this.github.stop();
+  }
+
+  http() {
+    return request(this.app.getHttpServer());
+  }
+
+  get(path: string, session: Session) {
+    return this.http().get(path).auth(session.token, { type: 'bearer' });
+  }
+
+  post(path: string, session: Session, body: object = {}) {
+    return this.http().post(path).auth(session.token, { type: 'bearer' }).send(body);
+  }
+
+  /** Creates the user directly, so that tests do not run into the sign-up rate limit. */
+  async createUser(role: 'USER' | 'ADMIN' = 'USER'): Promise<Session> {
+    const user = await this.prisma.user.create({
+      data: { name: 'Test', email: `${randomUUID()}@example.com`, role },
+    });
+    const { accessToken } = await this.app.get(AuthService).issueSession(user);
+    return { id: user.id, token: accessToken };
+  }
+
+  deliver(event: string, payload: object, options: { deliveryId?: string; signature?: string } = {}) {
+    const body = JSON.stringify(payload);
+    return this.http()
+      .post('/api/webhooks/github')
+      .set('Content-Type', 'application/json')
+      .set('X-GitHub-Event', event)
+      .set('X-GitHub-Delivery', options.deliveryId ?? randomUUID())
+      .set('X-Hub-Signature-256', options.signature ?? signWebhookBody(body, TEST_WEBHOOK_SECRET))
+      .send(body);
+  }
+
+  /** Waits until every stored webhook event has reached a final state. */
+  async settle(): Promise<void> {
+    const deadline = Date.now() + 20_000;
+    while (Date.now() < deadline) {
+      const open = await this.prisma.webhookEvent.count({
+        where: { processingStatus: { in: ['RECEIVED', 'QUEUED', 'PROCESSING'] } },
+      });
+      if (open === 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error('Webhook events were not processed in time');
+  }
+}

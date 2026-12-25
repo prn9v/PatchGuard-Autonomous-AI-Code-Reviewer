@@ -1,0 +1,67 @@
+/** The parts of GitHub's REST responses and webhook payloads that PatchGuard reads. */
+
+export interface GithubAccount {
+  id: number;
+  login: string;
+  type: string;
+  avatar_url?: string;
+}
+
+export interface GithubInstallationResponse {
+  id: number;
+  account: GithubAccount;
+  suspended_at: string | null;
+}
+
+export interface GithubRepositoryResponse {
+  id: number;
+  name: string;
+  full_name: string;
+  default_branch: string;
+  owner: { login: string };
+}
+
+export interface GithubPullRequestResponse {
+  id: number;
+  number: number;
+  title: string;
+  body: string | null;
+  state: 'open' | 'closed';
+  merged: boolean;
+  html_url: string;
+  user: { login: string; avatar_url: string } | null;
+  head: { ref: string; sha: string };
+  base: { ref: string; sha: string; repo: GithubRepositoryResponse };
+  additions: number;
+  deletions: number;
+  changed_files: number;
+  commits: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GithubPullRequestFileResponse {
+  filename: string;
+  previous_filename?: string;
+  status: string;
+  additions: number;
+  deletions: number;
+  changes: number;
+  patch?: string;
+}
+
+export interface GithubCommitResponse {
+  sha: string;
+  commit: {
+    message: string;
+    author: { name?: string; date?: string } | null;
+    committer: { date?: string } | null;
+  };
+  author: { login: string } | null;
+}
+
+export interface GithubUserResponse {
+  id: number;
+  login: string;
+  avatar_url: string;
+}

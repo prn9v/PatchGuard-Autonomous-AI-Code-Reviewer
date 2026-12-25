@@ -1,0 +1,217 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum PullRequestStatus {
+  OPEN
+  CLOSED
+  MERGED
+}
+
+enum ReviewRunStatus {
+  /// Waiting for a review engine to pick it up (the engine arrives in Phase 2).
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  /// The commit was superseded or the pull request was closed before review.
+  CANCELLED
+}
+
+enum WebhookProcessingStatus {
+  /// Stored, not yet handed to a worker.
+  RECEIVED
+  QUEUED
+  PROCESSING
+  PROCESSED
+  /// Valid, but nothing had to be done (for example an inactive repository).
+  IGNORED
+  FAILED
+}
+
+enum GithubAccountType {
+  USER
+  ORGANIZATION
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String
+  email        String   @unique
+  /// Null for accounts that only sign in through an external provider.
+  passwordHash String?
+  role         UserRole @default(USER)
+  githubUserId BigInt?  @unique
+  avatarUrl    String?
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  repositoryAccess RepositoryAccess[]
+}
+
+model GithubInstallation {
+  id              String            @id @default(uuid()) @db.Uuid
+  installationId  BigInt            @unique
+  accountGithubId BigInt
+  accountLogin    String
+  accountType     GithubAccountType
+  suspendedAt     DateTime?         @db.Timestamptz(3)
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime          @updatedAt @db.Timestamptz(3)
+
+  repositories Repository[]
+}
+
+model Repository {
+  id             String    @id @default(uuid()) @db.Uuid
+  githubRepoId   BigInt    @unique
+  name           String
+  fullName       String
+  owner          String
+  defaultBranch  String
+  /// GitHub's installation id. Null once the app has been uninstalled.
+  installationId BigInt?
+  isActive       Boolean   @default(true)
+  lastActivityAt DateTime? @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+
+  installation GithubInstallation? @relation(fields: [installationId], references: [installationId], onDelete: SetNull)
+  pullRequests PullRequest[]
+  access       RepositoryAccess[]
+
+  @@index([installationId])
+  @@index([isActive])
+  @@index([fullName])
+}
+
+/// Which PatchGuard users may see a repository. Rows are only written after
+/// GitHub confirmed that the user can read that repository.
+model RepositoryAccess {
+  userId       String   @db.Uuid
+  repositoryId String   @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
+  @@id([userId, repositoryId])
+  @@index([repositoryId])
+}
+
+model PullRequest {
+  id                 String            @id @default(uuid()) @db.Uuid
+  repositoryId       String            @db.Uuid
+  githubPrId         BigInt            @unique
+  prNumber           Int
+  title              String
+  description        String?
+  sourceBranch       String
+  targetBranch       String
+  author             String
+  authorAvatarUrl    String?
+  htmlUrl            String
+  commitSha          String
+  baseCommitSha      String
+  status             PullRequestStatus @default(OPEN)
+  additions          Int               @default(0)
+  deletions          Int               @default(0)
+  changedFiles       Int               @default(0)
+  commitCount        Int               @default(0)
+  /// The review run for the head commit. Older runs stay in reviewRuns.
+  currentReviewRunId String?           @unique @db.Uuid
+  githubCreatedAt    DateTime          @db.Timestamptz(3)
+  githubUpdatedAt    DateTime          @db.Timestamptz(3)
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime          @updatedAt @db.Timestamptz(3)
+
+  repository       Repository          @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  files            PullRequestFile[]
+  commits          PullRequestCommit[]
+  reviewRuns       ReviewRun[]         @relation("PullRequestReviewRuns")
+  currentReviewRun ReviewRun?          @relation("CurrentReviewRun", fields: [currentReviewRunId], references: [id], onDelete: SetNull)
+
+  @@unique([repositoryId, prNumber])
+  @@index([status])
+  @@index([githubUpdatedAt])
+  @@index([author])
+}
+
+/// Changed files of the pull request's current head commit.
+model PullRequestFile {
+  id               String  @id @default(uuid()) @db.Uuid
+  pullRequestId    String  @db.Uuid
+  filename         String
+  previousFilename String?
+  /// GitHub's value: added, removed, modified, renamed, copied, changed or unchanged.
+  status           String
+  additions        Int
+  deletions        Int
+  changes          Int
+  /// Null when GitHub omits the patch (binary or very large files).
+  patch            String?
+
+  pullRequest PullRequest @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+
+  @@unique([pullRequestId, filename])
+}
+
+model PullRequestCommit {
+  id            String    @id @default(uuid()) @db.Uuid
+  pullRequestId String    @db.Uuid
+  sha           String
+  message       String
+  authorName    String
+  committedAt   DateTime? @db.Timestamptz(3)
+  /// Order within the pull request, oldest first.
+  position      Int
+
+  pullRequest PullRequest @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+
+  @@unique([pullRequestId, sha])
+}
+
+model ReviewRun {
+  id            String          @id @default(uuid()) @db.Uuid
+  pullRequestId String          @db.Uuid
+  status        ReviewRunStatus @default(PENDING)
+  startedAt     DateTime?       @db.Timestamptz(3)
+  completedAt   DateTime?       @db.Timestamptz(3)
+  totalFindings Int             @default(0)
+  summary       String?
+  commitSha     String
+  createdAt     DateTime        @default(now()) @db.Timestamptz(3)
+
+  pullRequest PullRequest  @relation("PullRequestReviewRuns", fields: [pullRequestId], references: [id], onDelete: Cascade)
+  currentFor  PullRequest? @relation("CurrentReviewRun")
+
+  /// One review per commit, however many webhooks arrive for it.
+  @@unique([pullRequestId, commitSha])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model WebhookEvent {
+  id               String                  @id @default(uuid()) @db.Uuid
+  githubDeliveryId String                  @unique
+  eventType        String
+  action           String?
+  payload          Json
+  processingStatus WebhookProcessingStatus @default(RECEIVED)
+  attempts         Int                     @default(0)
+  lastError        String?
+  receivedAt       DateTime                @default(now()) @db.Timestamptz(3)
+  processedAt      DateTime?               @db.Timestamptz(3)
+
+  @@index([processingStatus, receivedAt])
+  @@index([eventType])
+}

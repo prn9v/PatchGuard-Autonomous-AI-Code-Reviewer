@@ -1,0 +1,30 @@
+import { decodePrivateKey, toAppConfig } from './configuration';
+import { validateEnvironment } from './validation';
+
+const valid = {
+  DATABASE_URL: 'postgresql://user:pass@localhost:5432/patchguard',
+  REDIS_URL: 'redis://localhost:6379',
+  JWT_SECRET: 'x'.repeat(32),
+};
+
+describe('configuration', () => {
+  it('applies defaults and treats empty GitHub settings as missing', () => {
+    const config = toAppConfig(validateEnvironment({ ...valid, GITHUB_APP_ID: '' }));
+    expect(config).toMatchObject({ port: 4000, trustProxyHops: 0, github: { appId: undefined } });
+  });
+
+  it('names the broken settings without printing their values', () => {
+    const run = () => validateEnvironment({ ...valid, JWT_SECRET: 'too-short', PORT: 'abc' });
+    expect(run).toThrow(/JWT_SECRET must be at least 32 characters/);
+    expect(run).toThrow(/PORT/);
+    expect(run).not.toThrow(/too-short/);
+  });
+
+  it('reads a private key from PEM text, escaped PEM text or base64', () => {
+    const pem = '-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----';
+    expect(decodePrivateKey(pem)).toBe(pem);
+    expect(decodePrivateKey(pem.replace(/\n/g, '\\n'))).toBe(pem);
+    expect(decodePrivateKey(Buffer.from(pem).toString('base64'))).toBe(pem);
+    expect(decodePrivateKey(undefined)).toBeUndefined();
+  });
+});
