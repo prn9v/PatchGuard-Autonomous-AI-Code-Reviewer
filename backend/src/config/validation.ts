@@ -1,3 +1,4 @@
+import { applyDecorators } from '@nestjs/common';
 import { plainToInstance, Transform, Type } from 'class-transformer';
 import {
   IsEnum,
@@ -10,6 +11,7 @@ import {
   Max,
   Min,
   MinLength,
+  ValidateIf,
   validateSync,
 } from 'class-validator';
 
@@ -24,6 +26,14 @@ const URL_OPTIONS = { require_tld: false, require_protocol: true };
 /** Treats `KEY=` in an env file the same as leaving the key out. */
 const EmptyAsUndefined = () =>
   Transform(({ value }: { value: unknown }) => (value === '' ? undefined : value));
+
+const IntegerSetting = (min: number, max: number) =>
+  applyDecorators(
+    Type(() => Number),
+    IsInt(),
+    Min(min),
+    Max(max),
+  );
 
 export class EnvironmentVariables {
   @IsEnum(NodeEnv)
@@ -101,6 +111,64 @@ export class EnvironmentVariables {
 
   @IsUrl(URL_OPTIONS)
   GITHUB_WEB_URL: string = 'https://github.com';
+
+  @EmptyAsUndefined()
+  @IsOptional()
+  @IsString()
+  GEMINI_API_KEY?: string;
+
+  /** No default: models are retired often, so the choice has to be visible. */
+  @ValidateIf((env: EnvironmentVariables) => env.GEMINI_API_KEY !== undefined || env.GEMINI_MODEL !== undefined)
+  @EmptyAsUndefined()
+  @IsNotEmpty({ message: 'GEMINI_MODEL must be set when GEMINI_API_KEY is set' })
+  GEMINI_MODEL?: string;
+
+  @IsUrl(URL_OPTIONS)
+  GEMINI_API_URL: string = 'https://generativelanguage.googleapis.com';
+
+  @IntegerSetting(1_000, 600_000)
+  GEMINI_TIMEOUT_MS: number = 120_000;
+
+  /** Tries after the first one, for a single request. */
+  @IntegerSetting(0, 10)
+  GEMINI_MAX_RETRIES: number = 4;
+
+  /** 0 means no limit of our own. Set it to your quota on a small Gemini plan. */
+  @IntegerSetting(0, 10_000)
+  GEMINI_REQUESTS_PER_MINUTE: number = 0;
+
+  /** Includes the model's thinking tokens. */
+  @IntegerSetting(1_024, 65_536)
+  GEMINI_MAX_OUTPUT_TOKENS: number = 16_384;
+
+  @IntegerSetting(1, 10)
+  AI_MAX_ITERATIONS: number = 3;
+
+  /** Investigation tasks the planner may create for one review. */
+  @IntegerSetting(1, 50)
+  AI_MAX_TASKS: number = 10;
+
+  /** How many calls away from the changed function related code is followed. */
+  @IntegerSetting(1, 5)
+  AI_MAX_EXPLORATION_DEPTH: number = 2;
+
+  /** Unchanged files read from GitHub for one review. */
+  @IntegerSetting(0, 300)
+  AI_MAX_EXPLORED_FILES: number = 40;
+
+  @IntegerSetting(1, 300)
+  AI_MAX_CHANGED_FILES: number = 50;
+
+  @IntegerSetting(1_000, 1_000_000)
+  AI_MAX_FILE_BYTES: number = 200_000;
+
+  /** Estimated size of the code sent with one Gemini request. */
+  @IntegerSetting(2_000, 500_000)
+  AI_MAX_CONTEXT_TOKENS: number = 24_000;
+
+  /** Once a review has used this many tokens, no further investigation starts. */
+  @IntegerSetting(10_000, 20_000_000)
+  AI_MAX_TOKENS_PER_REVIEW: number = 600_000;
 }
 
 export function validateEnvironment(raw: Record<string, unknown>): EnvironmentVariables {

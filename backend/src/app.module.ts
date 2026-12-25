@@ -10,6 +10,7 @@ import { createValidationPipe } from './common/pipes/validation.pipe';
 import { THROTTLERS } from './common/guards/throttling';
 import { AppConfigModule } from './config/config.module';
 import type { AppConfig } from './config/configuration';
+import { AiModule } from './modules/ai/ai.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { GithubModule } from './modules/github/github.module';
 import { HealthModule } from './modules/health/health.module';
@@ -41,6 +42,7 @@ import { APP_CONFIG } from './shared/constants/injection-tokens';
     RepositoriesModule,
     PullRequestsModule,
     ReviewsModule,
+    AiModule,
     WebhooksModule,
     HealthModule,
   ],

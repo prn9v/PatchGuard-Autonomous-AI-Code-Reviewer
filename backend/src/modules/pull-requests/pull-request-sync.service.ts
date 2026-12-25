@@ -7,6 +7,7 @@ import type {
   GithubPullRequestFileResponse,
   GithubPullRequestResponse,
 } from '../github/github.types';
+import { ReviewQueueService } from '../reviews/review-queue.service';
 import { ReviewsService } from '../reviews/reviews.service';
 
 type SyncTarget = Pick<Repository, 'id' | 'fullName'> & { installationId: bigint };
@@ -24,6 +25,7 @@ export class PullRequestSyncService {
     private readonly prisma: PrismaService,
     private readonly github: GithubApiService,
     private readonly reviews: ReviewsService,
+    private readonly reviewQueue: ReviewQueueService,
   ) {}
 
   async sync(repository: SyncTarget, prNumber: number): Promise<void> {
@@ -38,10 +40,12 @@ export class PullRequestSyncService {
       this.github.listPullRequestCommits(ref),
     ]);
 
-    await this.prisma.$transaction(
+    const pendingReviewId = await this.prisma.$transaction(
       (tx) => this.store(tx, repository.id, source, files, commits),
       { timeout: 30_000, maxWait: 10_000 },
     );
+    // Only after the commit, so that the worker is sure to find the run.
+    if (pendingReviewId) await this.reviewQueue.tryEnqueue(pendingReviewId);
   }
 
   private async store(
@@ -50,7 +54,7 @@ export class PullRequestSyncService {
     source: GithubPullRequestResponse,
     files: GithubPullRequestFileResponse[],
     commits: GithubCommitResponse[],
-  ): Promise<void> {
+  ): Promise<string | null> {
     // One writer per pull request, including while its row does not exist yet.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${repositoryId}#${source.number}`}, 0))`;
 
@@ -62,7 +66,7 @@ export class PullRequestSyncService {
     });
     if (existing && existing.githubUpdatedAt > updatedAt) {
       this.logger.debug(`PR #${source.number}: a newer version is already stored`);
-      return;
+      return null;
     }
 
     const data = toPullRequestData(source);
@@ -84,7 +88,7 @@ export class PullRequestSyncService {
       skipDuplicates: true,
     });
 
-    await this.reviews.reconcile(tx, pullRequest);
+    const pendingReviewId = await this.reviews.reconcile(tx, pullRequest);
     const { name, full_name: fullName, owner, default_branch: defaultBranch } = source.base.repo;
     await tx.repository.update({
       where: { id: repositoryId },
@@ -97,6 +101,7 @@ export class PullRequestSyncService {
       },
       data: { lastActivityAt: updatedAt },
     });
+    return pendingReviewId;
   }
 }
 

@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
 import { PullRequestDetailView } from "@/components/pull-requests/pull-request-detail-view";
 import { renderWithProviders } from "@/test/render";
-import { API, failure, pageOf, pullRequest, server } from "@/test/server";
+import { API, failure, finding, pageOf, pullRequest, review, server } from "@/test/server";
 import type { PullRequestDetail, PullRequestFile } from "@/types/api";
 
 const detail: PullRequestDetail = {
@@ -49,6 +49,19 @@ it("shows files, commits and the place for findings", async () => {
   expect(screen.getByText("Check role")).toBeVisible();
   await userEvent.click(screen.getByRole("tab", { name: "Findings" }));
   expect(screen.getByText("No findings to show")).toBeVisible();
+});
+
+it("shows the findings of the current commit and links to the investigation", async () => {
+  const reviews = [review, { ...review, id: "old", commitSha: "c".repeat(40) }];
+  server.use(
+    http.get(`${API}/pull-requests/pr-1`, () => HttpResponse.json({ data: { ...detail, reviews } })),
+    http.get(`${API}/pull-requests/pr-1/files`, () => HttpResponse.json(pageOf([file]))),
+    http.get(`${API}/reviews/rev-1/findings`, () => HttpResponse.json(pageOf([finding]))),
+  );
+  renderWithProviders(<PullRequestDetailView id="pr-1" />);
+  await userEvent.click(await screen.findByRole("tab", { name: "Findings" }));
+  expect(await screen.findByRole("heading", { name: finding.title })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Open the investigation" })).toHaveAttribute("href", "/reviews/rev-1");
 });
 
 it("explains a pull request that cannot be seen", async () => {

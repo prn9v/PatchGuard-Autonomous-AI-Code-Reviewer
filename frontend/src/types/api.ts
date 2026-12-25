@@ -88,6 +88,7 @@ export interface ReviewSummary {
   commitSha: string;
   totalFindings: number;
   summary: string | null;
+  failureReason: string | null;
   startedAt: string | null;
   completedAt: string | null;
   createdAt: string;
@@ -148,4 +149,155 @@ export interface GithubConnectUrls {
 export interface GithubConnection {
   githubLogin: string;
   repositoryCount: number;
+}
+
+export const SEVERITIES = ["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const;
+export type Severity = (typeof SEVERITIES)[number];
+
+export const FINDING_CATEGORIES = [
+  "LOGIC_BUG",
+  "SECURITY_VULNERABILITY",
+  "MISSING_AUTHENTICATION",
+  "MISSING_AUTHORIZATION",
+  "SQL_INJECTION",
+  "API_CONTRACT",
+  "ERROR_HANDLING",
+  "DATABASE_CONSISTENCY",
+  "CONCURRENCY",
+  "RACE_CONDITION",
+  "PAYMENT_STATE_TRANSITION",
+  "REGRESSION",
+] as const;
+export type FindingCategory = (typeof FINDING_CATEGORIES)[number];
+
+export type RiskCategory =
+  | "AUTHENTICATION_AUTHORIZATION"
+  | "PAYMENTS"
+  | "DATABASE"
+  | "PUBLIC_API"
+  | "ASYNC_WORKERS"
+  | "CONCURRENCY"
+  | "ERROR_HANDLING"
+  | "INPUT_VALIDATION"
+  | "CONFIGURATION"
+  | "BUSINESS_LOGIC";
+
+export type Priority = "HIGH" | "MEDIUM" | "LOW";
+export type FindingStatus = "CANDIDATE" | "ACCEPTED" | "REJECTED";
+export type VerificationStatus = "CONFIRMED" | "POTENTIAL" | "INSUFFICIENT_EVIDENCE";
+
+export interface Evidence {
+  filePath: string;
+  startLine: number;
+  endLine: number;
+  quote: string;
+  /** REMOVED quotes a line that the pull request deletes. */
+  source: "HEAD" | "REMOVED";
+}
+
+export interface Finding {
+  id: string;
+  title: string;
+  category: FindingCategory;
+  severity: Severity;
+  filePath: string;
+  lineNumber: number;
+  endLine: number;
+  description: string;
+  evidence: Evidence[];
+  impact: string;
+  suggestedFix: string | null;
+  /** From 0 to 1. */
+  confidence: number;
+  relatedSymbols: string[];
+  verificationStatus: VerificationStatus;
+  status: FindingStatus;
+  rejectionReason: string | null;
+  criticNotes: string | null;
+  createdAt: string;
+}
+
+export interface InvestigatedFile {
+  filePath: string;
+  previousPath: string | null;
+  status: string;
+  language: string | null;
+  additions: number;
+  deletions: number;
+  routes: string[];
+  /** Null when the file is investigated. */
+  skipReason: string | null;
+}
+
+export interface RiskAssessment {
+  category: RiskCategory;
+  level: Priority;
+  files: string[];
+  reasons: string[];
+}
+
+export type InvestigationStage =
+  | "PLANNING"
+  | "EXPLORING"
+  | "CLASSIFYING"
+  | "INVESTIGATING"
+  | "CRITIQUING"
+  | "COMPLETED";
+
+export interface InvestigationProgress {
+  /** The step that runs now, or runs next. */
+  stage: InvestigationStage;
+  iteration: number;
+  changedFiles: InvestigatedFile[];
+  riskCategories: RiskAssessment[];
+  exploredFiles: { filePath: string; language: string | null; lines: number }[];
+  relatedTests: string[];
+}
+
+export interface InvestigationTask {
+  id: string;
+  taskDescription: string;
+  reason: string;
+  filePath: string;
+  symbol: string | null;
+  riskCategory: RiskCategory;
+  priority: Priority;
+  status: "PENDING" | "EXPLORED" | "COMPLETED" | "DISMISSED" | "SKIPPED";
+  iteration: number;
+  createdAt: string;
+}
+
+export interface HistoryEntry {
+  sequence: number;
+  action: string;
+  details: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface Investigation {
+  reviewId: string;
+  status: ReviewStatus;
+  /** Null until the first step is done. */
+  progress: InvestigationProgress | null;
+  maxIterations: number;
+  tasks: InvestigationTask[];
+  /** Oldest first. */
+  history: HistoryEntry[];
+  findings: { candidates: number; accepted: number; rejected: number };
+  tokenUsage: { inputTokens: number; outputTokens: number; totalTokens: number };
+}
+
+export interface AgentLog {
+  id: string;
+  agentName: string;
+  inputSummary: string;
+  outputSummary: string;
+  /** Milliseconds. */
+  executionTime: number;
+  inputTokens: number;
+  outputTokens: number;
+  /** Null when the step did not ask Gemini. */
+  model: string | null;
+  status: "SUCCEEDED" | "FAILED";
+  createdAt: string;
 }

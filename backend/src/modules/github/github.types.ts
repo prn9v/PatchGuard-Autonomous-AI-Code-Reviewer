@@ -50,6 +50,12 @@ export interface GithubPullRequestFileResponse {
   patch?: string;
 }
 
+export interface GithubTreeResponse {
+  tree: { path: string; type: string; mode: string; size?: number }[];
+  /** True when the repository is too large for GitHub to list completely. */
+  truncated: boolean;
+}
+
 export interface GithubCommitResponse {
   sha: string;
   commit: {

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { NextRequest } from "next/server";
 import { afterEach, expect, it, vi } from "vitest";
-import { proxy } from "@/proxy";
+import { config, proxy } from "@/proxy";
 
 const visit = (path: string, cookie?: string) =>
   proxy(new NextRequest(`http://localhost:3000${path}`, { headers: cookie ? { cookie } : {} }));
@@ -18,6 +18,10 @@ it("sends visitors without a session to sign in and remembers the page", () => {
 
 it("lets visitors with a session cookie through", () => {
   expect(visit("/dashboard", "patchguard_token=x").headers.get("x-middleware-next")).toBe("1");
+});
+
+it("protects investigations", () => {
+  expect(config.matcher).toContain("/reviews/:path*");
 });
 
 it("forwards API calls to the backend without a session check", () => {
