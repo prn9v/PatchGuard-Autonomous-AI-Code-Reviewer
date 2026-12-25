@@ -11,6 +11,28 @@ export interface GithubConfig {
   webUrl: string;
 }
 
+export interface GeminiConfig {
+  apiKey?: string;
+  model?: string;
+  apiUrl: string;
+  timeoutMs: number;
+  maxRetries: number;
+  requestsPerMinute: number;
+  maxOutputTokens: number;
+}
+
+/** Limits that keep one review from growing without bound. */
+export interface InvestigationLimits {
+  maxIterations: number;
+  maxTasks: number;
+  maxDepth: number;
+  maxExploredFiles: number;
+  maxChangedFiles: number;
+  maxFileBytes: number;
+  maxContextTokens: number;
+  maxTokensPerReview: number;
+}
+
 export interface AppConfig {
   nodeEnv: NodeEnv;
   port: number;
@@ -21,6 +43,8 @@ export interface AppConfig {
   queuePrefix: string;
   jwt: { secret: string; expiresInSeconds: number };
   github: GithubConfig;
+  gemini: GeminiConfig;
+  investigation: InvestigationLimits;
 }
 
 export function decodePrivateKey(value: string | undefined): string | undefined {
@@ -50,6 +74,25 @@ export function toAppConfig(env: EnvironmentVariables): AppConfig {
       webhookSecret: env.GITHUB_WEBHOOK_SECRET,
       apiUrl: withoutTrailingSlash(env.GITHUB_API_URL),
       webUrl: withoutTrailingSlash(env.GITHUB_WEB_URL),
+    },
+    gemini: {
+      apiKey: env.GEMINI_API_KEY,
+      model: env.GEMINI_MODEL,
+      apiUrl: withoutTrailingSlash(env.GEMINI_API_URL),
+      timeoutMs: env.GEMINI_TIMEOUT_MS,
+      maxRetries: env.GEMINI_MAX_RETRIES,
+      requestsPerMinute: env.GEMINI_REQUESTS_PER_MINUTE,
+      maxOutputTokens: env.GEMINI_MAX_OUTPUT_TOKENS,
+    },
+    investigation: {
+      maxIterations: env.AI_MAX_ITERATIONS,
+      maxTasks: env.AI_MAX_TASKS,
+      maxDepth: env.AI_MAX_EXPLORATION_DEPTH,
+      maxExploredFiles: env.AI_MAX_EXPLORED_FILES,
+      maxChangedFiles: env.AI_MAX_CHANGED_FILES,
+      maxFileBytes: env.AI_MAX_FILE_BYTES,
+      maxContextTokens: env.AI_MAX_CONTEXT_TOKENS,
+      maxTokensPerReview: env.AI_MAX_TOKENS_PER_REVIEW,
     },
   };
 }

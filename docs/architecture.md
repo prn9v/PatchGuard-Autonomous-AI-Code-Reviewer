@@ -20,6 +20,10 @@ Browser ──> Next.js (serves pages, forwards /api) ──> NestJS REST API �
 
 `(pullRequestId, commitSha)` is unique in `ReviewRun`, so a commit cannot get two reviews.
 
+## Reviews
+
+Each `ReviewRun` of an open pull request is queued on a second BullMQ queue and investigated by the [AI engine](ai-engine.md).
+
 ## Two kinds of sign-in
 
 - **People** sign in to PatchGuard with email and password and get a JWT. The dashboard keeps it in an httpOnly cookie; API clients can send it as a Bearer token. Every sign-in method ends in `AuthService.issueSession`, so GitHub sign-in can be added as one more Passport strategy.

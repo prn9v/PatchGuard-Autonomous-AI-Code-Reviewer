@@ -7,6 +7,7 @@ import type {
   GithubPullRequestFileResponse,
   GithubPullRequestResponse,
   GithubRepositoryResponse,
+  GithubTreeResponse,
 } from './github.types';
 
 export interface PullRequestRef {
@@ -15,6 +16,8 @@ export interface PullRequestRef {
   fullName: string;
   number: number;
 }
+
+export type RepositoryRef = Omit<PullRequestRef, 'number'>;
 
 /** Everything PatchGuard reads from GitHub as an installed app. */
 @Injectable()
@@ -61,7 +64,34 @@ export class GithubApiService {
     );
   }
 
-  /** The unified diff. Phase 2 passes it to the investigation engine. */
+  /** All files of a commit, without their contents. */
+  async getTree(ref: RepositoryRef, commitSha: string): Promise<GithubTreeResponse> {
+    return this.http.json(
+      `/repos/${ref.fullName}/git/trees/${commitSha}?recursive=1`,
+      await this.options(ref),
+    );
+  }
+
+  /** The text of one file at one commit. */
+  async getFileContent(ref: RepositoryRef, path: string, commitSha: string): Promise<string> {
+    const encoded = path.split('/').map(encodeURIComponent).join('/');
+    return this.http.text(`/repos/${ref.fullName}/contents/${encoded}?ref=${commitSha}`, {
+      ...(await this.options(ref)),
+      accept: 'application/vnd.github.raw+json',
+    });
+  }
+
+  /** Paths that mention a term. GitHub only searches the default branch and allows few searches per minute. */
+  async searchCode(ref: RepositoryRef, term: string): Promise<string[]> {
+    const query = new URLSearchParams({ q: `"${term}" repo:${ref.fullName}`, per_page: '20' });
+    const result = await this.http.json<{ items: { path: string }[] }>(
+      `/search/code?${query.toString()}`,
+      await this.options(ref),
+    );
+    return result.items.map(({ path }) => path);
+  }
+
+  /** The unified diff of a pull request. */
   async getPullRequestDiff(ref: PullRequestRef): Promise<string> {
     return this.http.text(pullPath(ref), {
       ...(await this.options(ref)),
@@ -69,7 +99,7 @@ export class GithubApiService {
     });
   }
 
-  private async options({ installationId }: PullRequestRef): Promise<{ token: string }> {
+  private async options({ installationId }: RepositoryRef): Promise<{ token: string }> {
     return { token: await this.auth.getInstallationToken(installationId) };
   }
 }

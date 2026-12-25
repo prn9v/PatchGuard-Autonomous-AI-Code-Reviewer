@@ -22,6 +22,8 @@ export class FakeGithub {
   pulls = new Map<string, FakePullRequest>();
   /** OAuth code -> person, with the repositories that person can read. */
   people = new Map<string, { id: number; login: string; repositoryIds: number[] }>();
+  /** `owner/name` -> path -> text, the same for every commit. */
+  contents = new Map<string, Record<string, string>>();
   requests: string[] = [];
   /** Answer the next N requests with 502. */
   failures = 0;
@@ -47,6 +49,7 @@ export class FakeGithub {
     this.repositories.clear();
     this.pulls.clear();
     this.people.clear();
+    this.contents.clear();
     this.requests = [];
     this.failures = 0;
   }
@@ -95,6 +98,18 @@ export class FakeGithub {
     if (!token.startsWith('installation:')) return undefined;
     if (path === '/installation/repositories') {
       return { repositories: this.repositories.get(Number(token.split(':')[1])) ?? [] };
+    }
+    if (path === '/search/code') {
+      const [, term, fullName] = /^"(.+)" repo:(.+)$/.exec(url.searchParams.get('q') ?? '') ?? [];
+      const files = Object.entries(this.contents.get(fullName ?? '') ?? {});
+      return { items: files.filter(([, text]) => text.includes(term ?? '')).map(([file]) => ({ path: file })) };
+    }
+    const source = /^\/repos\/([^/]+\/[^/]+)\/(?:git\/trees\/\w+|contents\/(.+))$/.exec(path);
+    if (source) {
+      const files = this.contents.get(source[1]!) ?? {};
+      if (source[2]) return files[decodeURIComponent(source[2])];
+      const tree = Object.entries(files).map(([file, text]) => ({ path: file, type: 'blob', mode: '100644', size: Buffer.byteLength(text) }));
+      return { tree, truncated: false };
     }
     const pullRequest = /^\/repos\/([^/]+\/[^/]+)\/pulls\/(\d+)(\/files|\/commits)?$/.exec(path);
     const found = pullRequest && this.pulls.get(`${pullRequest[1]}#${pullRequest[2]}`);

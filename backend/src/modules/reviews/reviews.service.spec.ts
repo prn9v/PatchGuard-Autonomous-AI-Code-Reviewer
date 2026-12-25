@@ -19,7 +19,7 @@ describe('ReviewsService.reconcile', () => {
   });
 
   it('cancels only older commits while the pull request is open', async () => {
-    await reconcile({});
+    await expect(reconcile({})).resolves.toBe('run');
     expect(tx.reviewRun.updateMany.mock.calls[0][0].where.commitSha).toEqual({ not: 'head' });
     expect(tx.pullRequest.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { currentReviewRunId: 'run' } }),
@@ -30,6 +30,15 @@ describe('ReviewsService.reconcile', () => {
     await reconcile({ status: 'MERGED' });
     expect(tx.reviewRun.updateMany.mock.calls[0][0].where).not.toHaveProperty('commitSha');
     expect(tx.reviewRun.upsert).not.toHaveBeenCalled();
+  });
+
+  it('brings back a run that a webhook cancelled, but not one that a person cancelled', async () => {
+    tx.reviewRun.upsert.mockResolvedValue({ id: 'run', status: 'CANCELLED', cancelledByUser: true });
+    await expect(reconcile({ currentReviewRunId: 'run' })).resolves.toBeNull();
+    expect(tx.reviewRun.update).not.toHaveBeenCalled();
+    tx.reviewRun.upsert.mockResolvedValue({ id: 'run', status: 'CANCELLED', cancelledByUser: false });
+    await expect(reconcile({ currentReviewRunId: 'run' })).resolves.toBe('run');
+    expect(tx.reviewRun.update).toHaveBeenCalled();
   });
 
   it('leaves a completed review of the same commit alone', async () => {

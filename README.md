@@ -1,16 +1,21 @@
 # PatchGuard
 
-PatchGuard follows GitHub pull requests and prepares them for autonomous review of bugs, security problems and regressions.
+PatchGuard follows GitHub pull requests and investigates each new commit for bugs, security problems and regressions.
 
-This is **Phase 1**, the full-stack foundation: accounts, GitHub App connection, signed webhooks, pull request ingestion and the dashboard. The AI review engine arrives in Phase 2, so reviews stay "Pending" for now.
+Built so far:
+
+- **Phase 1**, the full-stack foundation: accounts, GitHub App connection, signed webhooks, pull request ingestion and the dashboard.
+- **Phase 2**, the AI investigation engine: five LangGraph.js agents that use Google Gemini and Tree-sitter, with live progress and findings in the dashboard.
+
+Running tests in Docker and publishing reviews to GitHub are not part of it yet.
 
 | Directory | Contents |
 | --- | --- |
 | `frontend/` | Next.js dashboard (TypeScript, Tailwind CSS, shadcn/ui, TanStack Query) |
-| `backend/` | NestJS REST API and webhook worker (Prisma, PostgreSQL, Redis, BullMQ) |
-| `ai-engine/` | Reserved for Phase 2 |
+| `backend/` | NestJS REST API, webhook worker and AI engine (Prisma, PostgreSQL, Redis, BullMQ, LangGraph.js, Gemini, Tree-sitter) |
+| `ai-engine/` | Points to the engine in `backend/src/modules/ai/` |
 | `infrastructure/` | Docker Compose for local development |
-| `docs/` | [Architecture](docs/architecture.md) and [GitHub App setup](docs/github-app.md) |
+| `docs/` | [Architecture](docs/architecture.md), [AI engine](docs/ai-engine.md) and [GitHub App setup](docs/github-app.md) |
 
 ## Run everything with Docker
 
@@ -24,7 +29,40 @@ docker compose up --build
 - Dashboard: <http://localhost:3000>
 - API documentation (Swagger): <http://localhost:4000/api/docs>
 
-Migrations run automatically before the backend starts. To follow real pull requests, [set up the GitHub App](docs/github-app.md).
+Migrations run automatically before the backend starts. To follow real pull requests, [set up the GitHub App](docs/github-app.md). To review them, [configure Gemini](#configure-gemini).
+
+## Configure Gemini
+
+1. Create a key in [Google AI Studio](https://aistudio.google.com/apikey).
+2. Set it in `infrastructure/.env` for Docker, or in `backend/.env`:
+
+   ```bash
+   GEMINI_API_KEY=<your key>
+   GEMINI_MODEL=gemini-3.8-flash
+   GEMINI_REQUESTS_PER_MINUTE=0   # your quota, if it is low
+   ```
+
+3. Restart the backend. Reviews that were waiting start within a minute, and use tokens.
+
+Without a key everything else works, and reviews stay "Pending". The key is never sent to the browser. Any [current text model](https://ai.google.dev/gemini-api/docs/models) works. All limits are listed in [docs/ai-engine.md](docs/ai-engine.md#gemini).
+
+## How a review works
+
+```
+webhook ──> queue ──> Planner ──> Explorer ──> Classifier ──> Generator ──> Critic ──> findings
+                                     ↑                                        │
+                                     └────────── more code needed ────────────┘
+```
+
+| Agent | Responsibility |
+| --- | --- |
+| Diff & Context Planner | Reads the diff and decides what to check |
+| Code & Symbol Explorer | Collects callers, callees, imports and tests with Tree-sitter |
+| Risk Classifier | Rates each check and dismisses low-risk ones |
+| AI Finding Generator | Investigates and writes findings with quoted evidence |
+| Finding Critic | Verifies the evidence, removes duplicates and tries to disprove each finding |
+
+The state is stored in PostgreSQL after each step, so a review continues after a crash. Results are in `Finding`, `InvestigationTask`, `AgentExecutionLog` and `InvestigationHistory`; LangGraph checkpoints are in a schema of their own. [docs/ai-engine.md](docs/ai-engine.md) explains the graph, the database design, the safeguards and the limits.
 
 ## Develop without rebuilding images
 
@@ -74,6 +112,13 @@ export TEST_REDIS_URL=redis://:<password>@localhost:6379/1
 npm run test:integration
 ```
 
+Tests never call Gemini unless you ask for it. This runs one small investigation with the real API, and costs tokens:
+
+```bash
+export TEST_GEMINI_API_KEY=<your key> TEST_GEMINI_MODEL=gemini-3.8-flash
+npm run test:integration -- --testPathPatterns gemini-live
+```
+
 `npm run lint` and `npm run typecheck` work in both apps.
 
 ## API
@@ -86,6 +131,7 @@ npm run test:integration
 | Repositories | `GET /api/repositories`, `GET /api/repositories/:id`, `DELETE /api/repositories/:id`, `POST /api/repositories/:id/reconnect` |
 | Pull requests | `GET /api/pull-requests`, `GET /api/pull-requests/:id`, `GET /api/pull-requests/:id/files` |
 | Reviews | `GET /api/reviews`, `GET /api/reviews/:id` |
+| Investigations | `POST /api/reviews/:prId/start`, `POST /api/reviews/:reviewId/cancel`, `GET /api/reviews/:reviewId/findings`, `GET /api/reviews/:reviewId/investigation`, `GET /api/reviews/:reviewId/logs`, `GET /api/reviews/:reviewId/stream` |
 | Webhooks | `POST /api/webhooks/github`, `GET /api/webhooks/events` (admin), `POST /api/webhooks/events/:id/retry` (admin) |
 | Health | `GET /api/health` |
 
@@ -93,7 +139,9 @@ Successful responses are `{ "data": … }`, lists add `meta` with paging details
 
 `DELETE /api/repositories/:id` disconnects a repository. Its history is kept.
 
-## Known limits of Phase 1
+`start` continues a failed or cancelled review. A completed one is refused with 409, unless the body is `{ "restart": true }`, which deletes its results. `findings` lists accepted findings and takes `severity`, `category` and `status` filters.
+
+## Known limits
 
 - Pull requests appear when they are next opened, updated, closed or reopened. Existing ones are not imported.
 - There is no email verification, password reset or token refresh. A session lasts 8 hours.

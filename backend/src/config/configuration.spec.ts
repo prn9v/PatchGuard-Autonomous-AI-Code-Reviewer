@@ -13,6 +13,15 @@ describe('configuration', () => {
     expect(config).toMatchObject({ port: 4000, trustProxyHops: 0, github: { appId: undefined } });
   });
 
+  it('needs a Gemini model as soon as there is a Gemini key', () => {
+    const withKey = { ...valid, GEMINI_API_KEY: 'gemini-secret', GEMINI_MODEL: '' };
+    expect(() => validateEnvironment(withKey)).toThrow(/GEMINI_MODEL must be set/);
+    expect(() => validateEnvironment(withKey)).not.toThrow(/gemini-secret/);
+    const config = toAppConfig(validateEnvironment({ ...withKey, GEMINI_MODEL: 'gemini-x' }));
+    expect(config.gemini).toMatchObject({ apiKey: 'gemini-secret', model: 'gemini-x' });
+    expect(toAppConfig(validateEnvironment({ ...valid, GEMINI_MODEL: '' })).gemini.model).toBeUndefined();
+  });
+
   it('names the broken settings without printing their values', () => {
     const run = () => validateEnvironment({ ...valid, JWT_SECRET: 'too-short', PORT: 'abc' });
     expect(run).toThrow(/JWT_SECRET must be at least 32 characters/);
