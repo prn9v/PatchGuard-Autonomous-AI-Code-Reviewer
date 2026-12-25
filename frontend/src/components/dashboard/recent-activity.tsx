@@ -32,7 +32,7 @@ export function RecentActivity() {
                 <li key={id} className="flex items-center gap-3 px-5 py-3 text-sm">
                   <span className="min-w-0 flex-1">
                     <Link
-                      href={`/pull-requests/${pullRequest.id}`}
+                      href={`/reviews/${id}`}
                       className="block truncate font-medium hover:underline"
                     >
                       {pullRequest.title}

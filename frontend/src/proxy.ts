@@ -32,6 +32,7 @@ export const config = {
     "/dashboard/:path*",
     "/repositories/:path*",
     "/pull-requests/:path*",
+    "/reviews/:path*",
     "/settings/:path*",
   ],
 };
