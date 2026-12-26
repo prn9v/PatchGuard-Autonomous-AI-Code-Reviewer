@@ -6,6 +6,7 @@ import type {
   GithubInstallationResponse,
   GithubPullRequestFileResponse,
   GithubPullRequestResponse,
+  GithubPullRequestSummary,
   GithubRepositoryResponse,
   GithubTreeResponse,
 } from './github.types';
@@ -39,6 +40,16 @@ export class GithubApiService {
       '/installation/repositories',
       { token },
       (page: { repositories: GithubRepositoryResponse[] }) => page.repositories,
+    );
+  }
+
+  /** Without the details that only `getPullRequest` returns, such as line counts. */
+  async listOpenPullRequests(ref: RepositoryRef): Promise<GithubPullRequestSummary[]> {
+    // GitHub lists only open pull requests unless asked for others.
+    return this.http.paginate(
+      `/repos/${ref.fullName}/pulls`,
+      await this.options(ref),
+      (page: GithubPullRequestSummary[]) => page,
     );
   }
 

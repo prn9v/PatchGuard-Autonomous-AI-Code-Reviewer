@@ -75,6 +75,15 @@ export interface PullRequest {
   updatedAt: string;
 }
 
+export interface ImportResult {
+  /** False while the import goes on in the background. */
+  finished: boolean;
+  repositories: number;
+  updated: number;
+  /** Accounts and repositories that could not be read completely. */
+  failed: string[];
+}
+
 export interface PullRequestCommit {
   sha: string;
   message: string;

@@ -112,6 +112,10 @@ export class EnvironmentVariables {
   @IsUrl(URL_OPTIONS)
   GITHUB_WEB_URL: string = 'https://github.com';
 
+  /** How often open pull requests are compared with GitHub. 0 relies on webhooks alone. */
+  @IntegerSetting(0, 1_440)
+  GITHUB_IMPORT_INTERVAL_MINUTES: number = 5;
+
   @EmptyAsUndefined()
   @IsOptional()
   @IsString()

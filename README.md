@@ -129,7 +129,7 @@ npm run test:integration -- --testPathPatterns gemini-live
 | Users | `PATCH /api/users/me`, `GET /api/users` (admin) |
 | GitHub | `GET /api/github/status`, `POST /api/github/connect-urls`, `POST /api/github/connect` |
 | Repositories | `GET /api/repositories`, `GET /api/repositories/:id`, `DELETE /api/repositories/:id`, `POST /api/repositories/:id/reconnect` |
-| Pull requests | `GET /api/pull-requests`, `GET /api/pull-requests/:id`, `GET /api/pull-requests/:id/files` |
+| Pull requests | `GET /api/pull-requests`, `POST /api/pull-requests/import`, `GET /api/pull-requests/:id`, `GET /api/pull-requests/:id/files` |
 | Reviews | `GET /api/reviews`, `GET /api/reviews/:id` |
 | Investigations | `POST /api/reviews/:prId/start`, `POST /api/reviews/:reviewId/cancel`, `GET /api/reviews/:reviewId/findings`, `GET /api/reviews/:reviewId/investigation`, `GET /api/reviews/:reviewId/logs`, `GET /api/reviews/:reviewId/stream` |
 | Webhooks | `POST /api/webhooks/github`, `GET /api/webhooks/events` (admin), `POST /api/webhooks/events/:id/retry` (admin) |
@@ -143,7 +143,8 @@ Successful responses are `{ "data": … }`, lists add `meta` with paging details
 
 ## Known limits
 
-- Pull requests appear when they are next opened, updated, closed or reopened. Existing ones are not imported.
+- Pull requests that were already closed when their repository was connected are not imported.
+- Without a reachable webhook address, a change can take up to 5 minutes to appear. `GITHUB_IMPORT_INTERVAL_MINUTES` changes this.
 - There is no email verification, password reset or token refresh. A session lasts 8 hours.
 - Webhook payloads are kept without a time limit.
 - Rate limits are counted per backend process. In production, put a load balancer in front that sets `X-Forwarded-For`.

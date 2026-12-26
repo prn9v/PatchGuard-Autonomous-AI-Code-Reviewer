@@ -71,3 +71,6 @@ export interface GithubUserResponse {
   login: string;
   avatar_url: string;
 }
+
+/** One entry of the pull request list. */
+export type GithubPullRequestSummary = Pick<GithubPullRequestResponse, 'number' | 'updated_at'>;

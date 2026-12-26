@@ -18,6 +18,8 @@ Browser ──> Next.js (serves pages, forwards /api) ──> NestJS REST API �
 4. Temporary failures are retried up to 8 times with exponential backoff. Permanent ones, such as a 404, fail at once.
 5. If Redis is down, the event stays stored as `RECEIVED`. A job that runs every minute queues it later.
 
+A second job compares the open pull requests of every connected repository with GitHub every 5 minutes (`PullRequestImportService`). It finds pull requests that are older than the connection, and changes whose webhook never arrived.
+
 `(pullRequestId, commitSha)` is unique in `ReviewRun`, so a commit cannot get two reviews.
 
 ## Reviews
