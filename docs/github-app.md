@@ -4,6 +4,8 @@ PatchGuard reads repositories as a GitHub App. You register the app once per env
 
 ## 1. Make the webhook reachable
 
+Webhooks bring changes in within seconds. Without them PatchGuard still works: it reads open pull requests from GitHub every 5 minutes, and when you choose **Check GitHub now** on the Pull requests page.
+
 GitHub has to reach `POST /api/webhooks/github` on the backend (port 4000). For local development, use a tunnel, for example:
 
 ```bash
@@ -49,11 +51,14 @@ Restart the backend. All six are needed before the connect buttons appear.
 
 1. Sign in to PatchGuard, open **Settings** and choose **Install the GitHub App**.
 2. Pick the repositories. GitHub sends you back and PatchGuard imports the ones you can read.
-3. Open or update a pull request. It appears in the dashboard a few seconds later.
+3. Pull requests that are already open are imported at once. New ones appear a few seconds after you open them, or within 5 minutes if GitHub cannot reach your webhook.
+
+With a Gemini key, every imported open pull request is reviewed, which uses tokens.
 
 After you add repositories to the installation, choose **Refresh my access** in Settings.
 
 ## If something does not arrive
 
+- Choose **Check GitHub now** on the Pull requests page. It names each account or repository that GitHub refused.
 - On GitHub, the app's **Advanced** page lists each delivery with the response. `401` means that the secrets differ. `503` means that the backend has no webhook secret.
 - An admin can list processing results at `GET /api/webhooks/events` and retry a failed event with `POST /api/webhooks/events/:id/retry`. **Redeliver** on GitHub also retries a failed event.

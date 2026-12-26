@@ -9,6 +9,8 @@ export interface GithubConfig {
   webhookSecret?: string;
   apiUrl: string;
   webUrl: string;
+  /** 0 turns the regular import off. */
+  importIntervalMinutes: number;
 }
 
 export interface GeminiConfig {
@@ -74,6 +76,7 @@ export function toAppConfig(env: EnvironmentVariables): AppConfig {
       webhookSecret: env.GITHUB_WEBHOOK_SECRET,
       apiUrl: withoutTrailingSlash(env.GITHUB_API_URL),
       webUrl: withoutTrailingSlash(env.GITHUB_WEB_URL),
+      importIntervalMinutes: env.GITHUB_IMPORT_INTERVAL_MINUTES,
     },
     gemini: {
       apiKey: env.GEMINI_API_KEY,

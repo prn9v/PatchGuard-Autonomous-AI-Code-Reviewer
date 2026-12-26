@@ -111,6 +111,11 @@ export class FakeGithub {
       const tree = Object.entries(files).map(([file, text]) => ({ path: file, type: 'blob', mode: '100644', size: Buffer.byteLength(text) }));
       return { tree, truncated: false };
     }
+    const list = /^\/repos\/([^/]+\/[^/]+)\/pulls$/.exec(path);
+    if (list) {
+      const open = [...this.pulls.values()].filter(({ pull }) => pull.base.repo.full_name === list[1] && pull.state === 'open');
+      return paginate(open.map(({ pull }) => ({ number: pull.number, updated_at: pull.updated_at })), url, response);
+    }
     const pullRequest = /^\/repos\/([^/]+\/[^/]+)\/pulls\/(\d+)(\/files|\/commits)?$/.exec(path);
     const found = pullRequest && this.pulls.get(`${pullRequest[1]}#${pullRequest[2]}`);
     if (!found) return undefined;
