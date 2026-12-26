@@ -72,5 +72,33 @@ export interface GithubUserResponse {
   avatar_url: string;
 }
 
+/** One review of a pull request. */
+export interface GithubReviewResponse {
+  id: number;
+  body: string | null;
+  html_url: string;
+  submitted_at?: string;
+}
+
+export interface GithubReviewComment {
+  path: string;
+  body: string;
+  /** Last line of the comment in the new version of the file. */
+  line: number;
+  side: 'RIGHT';
+  start_line?: number;
+  start_side?: 'RIGHT';
+}
+
+export interface GithubReviewRequest {
+  commit_id: string;
+  body: string;
+  /** Neither approves nor blocks the pull request. */
+  event: 'COMMENT';
+  comments: GithubReviewComment[];
+}
+
+export type GithubPermission = 'admin' | 'write' | 'read' | 'none';
+
 /** One entry of the pull request list. */
 export type GithubPullRequestSummary = Pick<GithubPullRequestResponse, 'number' | 'updated_at'>;

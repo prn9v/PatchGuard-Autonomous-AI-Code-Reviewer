@@ -1,0 +1,15 @@
+// Downloads the dependencies of every project, so that tests can run offline.
+allprojects {
+    tasks.register('patchguardResolve') {
+        notCompatibleWithConfigurationCache('It resolves configurations while it runs')
+        doLast {
+            configurations.findAll { it.canBeResolved }.each { configuration ->
+                try {
+                    configuration.incoming.artifactView { lenient(true) }.files.files
+                } catch (Exception error) {
+                    logger.warn("Could not resolve ${configuration.name}: ${error.message}")
+                }
+            }
+        }
+    }
+}

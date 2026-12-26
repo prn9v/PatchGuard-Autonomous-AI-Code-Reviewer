@@ -75,6 +75,15 @@ export class RepositoryReader {
     return loading;
   }
 
+  /**
+   * The exact text of a file, with line endings and credentials as they are.
+   * It is only for checking a patch against. Never show, store or send it.
+   */
+  async raw(path: string): Promise<string | null> {
+    // The same limits apply as for reading.
+    return (await this.read(path)) && this.github.getFileContent(this.ref, path, this.commitSha);
+  }
+
   /** Files that may mention a name. Best effort: the search quota is small and covers only the default branch. */
   async search(term: string): Promise<string[]> {
     if (!this.searchAvailable || term.length < 3) return [];

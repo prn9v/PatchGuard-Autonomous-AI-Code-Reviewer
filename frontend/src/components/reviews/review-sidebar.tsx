@@ -1,5 +1,5 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import { CheckIcon, CircleIcon, LoaderIcon } from "lucide-react";
+import { CheckIcon, CircleIcon, LoaderIcon, UserCheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { ErrorState, RowsSkeleton } from "@/components/shared/states";
@@ -16,6 +16,9 @@ const STEPS: { stage: InvestigationStage; label: string }[] = [
   { stage: "CLASSIFYING", label: "Classify risk" },
   { stage: "INVESTIGATING", label: "Look for defects" },
   { stage: "CRITIQUING", label: "Challenge each finding" },
+  { stage: "VERIFYING", label: "Test in the sandbox" },
+  { stage: "AWAITING_APPROVAL", label: "Wait for a decision" },
+  { stage: "PUBLISHING", label: "Publish or close" },
 ];
 
 export function ReviewSidebar({ review, query }: { review: Review; query: UseQueryResult<Investigation> }) {
@@ -63,7 +66,7 @@ export function ReviewSidebar({ review, query }: { review: Review; query: UseQue
               </Row>
             )}
             {review.startedAt && review.completedAt && (
-              <Row label="Last run took">
+              <Row label="Start to finish">
                 {formatDuration(Date.parse(review.completedAt) - Date.parse(review.startedAt))}
               </Row>
             )}
@@ -75,25 +78,28 @@ export function ReviewSidebar({ review, query }: { review: Review; query: UseQue
 }
 
 function Steps({ review, stage }: { review: Review; stage: InvestigationStage }) {
-  const current = stage === "COMPLETED" ? STEPS.length : STEPS.findIndex((step) => step.stage === stage);
+  // Fixes are written between two requests for a decision.
+  const shown = stage === "GENERATING_FIXES" ? "AWAITING_APPROVAL" : stage;
+  const current = shown === "COMPLETED" ? STEPS.length : STEPS.findIndex((step) => step.stage === shown);
   return (
     <ol className="grid gap-3 text-sm">
       {STEPS.map(({ stage: step, label }, index) => {
         const done = index < current;
         const running = index === current && review.status === "RUNNING";
-        const Icon = done ? CheckIcon : running ? LoaderIcon : CircleIcon;
+        const waiting = index === current && review.status === "AWAITING_APPROVAL";
+        const Icon = done ? CheckIcon : running ? LoaderIcon : waiting ? UserCheckIcon : CircleIcon;
         return (
           <li
             key={step}
-            aria-current={running ? "step" : undefined}
-            className={cn("flex items-center gap-2.5", !done && !running && "text-muted-foreground")}
+            aria-current={running || waiting ? "step" : undefined}
+            className={cn("flex items-center gap-2.5", !done && !running && !waiting && "text-muted-foreground")}
           >
             <Icon
               aria-hidden
-              className={cn("size-4", done && "text-success", running && "text-info motion-safe:animate-spin")}
+              className={cn("size-4", done && "text-success", running && "text-info motion-safe:animate-spin", waiting && "text-warning")}
             />
             {label}
-            <span className="sr-only">{done ? "(done)" : running ? "(running)" : "(not done)"}</span>
+            <span className="sr-only">{done ? "(done)" : running ? "(running)" : waiting ? "(waiting for a person)" : "(not done)"}</span>
           </li>
         );
       })}

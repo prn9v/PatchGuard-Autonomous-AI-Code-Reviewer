@@ -4,6 +4,7 @@ import {
   IsEnum,
   IsInt,
   IsNotEmpty,
+  IsNumber,
   IsOptional,
   IsString,
   IsUrl,
@@ -173,6 +174,35 @@ export class EnvironmentVariables {
   /** Once a review has used this many tokens, no further investigation starts. */
   @IntegerSetting(10_000, 20_000_000)
   AI_MAX_TOKENS_PER_REVIEW: number = 600_000;
+
+  /** Address of the sandbox service. Without it, findings are reported without being tested. */
+  @EmptyAsUndefined()
+  @IsOptional()
+  @IsUrl(URL_OPTIONS)
+  SANDBOX_URL?: string;
+
+  @ValidateIf((env: EnvironmentVariables) => env.SANDBOX_URL !== undefined)
+  @IsString({ message: 'SANDBOX_TOKEN must be set when SANDBOX_URL is set' })
+  @MinLength(32, { message: 'SANDBOX_TOKEN must be at least 32 characters' })
+  SANDBOX_TOKEN?: string;
+
+  /** For one commit, including the time it waits for other runs. */
+  @IntegerSetting(30, 7_200)
+  SANDBOX_TIMEOUT_SECONDS: number = 1_800;
+
+  @IntegerSetting(1, 500)
+  SANDBOX_MAX_ARCHIVE_MB: number = 50;
+
+  /** An approval request that nobody answers for this long expires, and nothing is published. */
+  @IntegerSetting(1, 2_160)
+  APPROVAL_TIMEOUT_HOURS: number = 168;
+
+  /** Findings below this confidence are published only if a static rule, a test or an edit backs them. */
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(1)
+  PUBLISH_MIN_CONFIDENCE: number = 0.5;
 }
 
 export function validateEnvironment(raw: Record<string, unknown>): EnvironmentVariables {

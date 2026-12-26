@@ -5,6 +5,7 @@ import type {
   InvestigationPriority,
   InvestigationTaskStatus,
   RiskCategory,
+  VerificationResultStatus,
   VerificationStatus,
 } from '@prisma/client';
 import type { SymbolKind } from '../tools/code-parser';
@@ -100,6 +101,8 @@ export interface InvestigationTaskState {
   /** VERIFY tasks only collect more code for findings that the critic could not judge. */
   purpose: 'INVESTIGATE' | 'VERIFY';
   requests: ContextRequest[];
+  /** A person asked for it, so the model cannot dismiss it. */
+  requested?: boolean;
 }
 
 export type CodeRelation =
@@ -152,6 +155,9 @@ export const REJECTION_REASONS = [
   'FALSE_POSITIVE',
   'DUPLICATE',
   'INSUFFICIENT_EVIDENCE',
+  /** A person asked for it to be investigated again. */
+  'SUPERSEDED',
+  'EXCLUDED_BY_PERSON',
 ] as const;
 export type RejectionReason = (typeof REJECTION_REASONS)[number];
 
@@ -174,7 +180,52 @@ export interface FindingState {
   status: FindingStatus;
   rejectionReason: RejectionReason | null;
   criticNotes: string | null;
+  /** ISO time of the last edit by a person. */
+  editedAt?: string;
 }
+
+/** What running the code says about one finding. */
+export interface FindingVerification {
+  findingId: string;
+  status: Extract<
+    VerificationResultStatus,
+    'VERIFIED' | 'PARTIALLY_VERIFIED' | 'NOT_REPRODUCED' | 'INCONCLUSIVE' | 'EXECUTION_FAILED'
+  >;
+  /** Names the evidence in full sentences. */
+  explanation: string;
+  /** The failing test or the rule behind the status. */
+  source: string | null;
+}
+
+export interface FindingEdit {
+  findingId: string;
+  title?: string;
+  description?: string;
+  severity?: FindingSeverity;
+  impact?: string;
+  suggestedFix?: string | null;
+  lineNumber?: number;
+  endLine?: number;
+  /** Leaves the finding out of the review. */
+  exclude?: boolean;
+}
+
+/** The answer of a person, or of the clock, to an approval request. The paused graph continues with it. */
+export type ApprovalDecision =
+  | { action: 'APPROVE' }
+  | { action: 'REJECT'; note: string | null }
+  | { action: 'EDIT'; edits: FindingEdit[]; decidedAt: string }
+  | { action: 'REINVESTIGATE'; note: string; findingIds: string[] }
+  | { action: 'GENERATE_PATCHES'; findingIds: string[] }
+  | { action: 'EXPIRE' };
+
+/** Where the current round of investigation started, so that a repeated one has its own limits. */
+export interface RoundBase {
+  iterations: number;
+  tokens: number;
+}
+
+export type ReviewOutcome = 'PUBLISHED' | 'REJECTED' | 'EXPIRED';
 
 export interface HistoryEntry {
   at: string;
@@ -189,4 +240,14 @@ export interface TokenUsage {
   requests: number;
 }
 
-export type WorkflowStatus = 'PLANNING' | 'EXPLORING' | 'CLASSIFYING' | 'INVESTIGATING' | 'CRITIQUING' | 'COMPLETED';
+export type WorkflowStatus =
+  | 'PLANNING'
+  | 'EXPLORING'
+  | 'CLASSIFYING'
+  | 'INVESTIGATING'
+  | 'CRITIQUING'
+  | 'VERIFYING'
+  | 'AWAITING_APPROVAL'
+  | 'GENERATING_FIXES'
+  | 'PUBLISHING'
+  | 'COMPLETED';

@@ -16,6 +16,8 @@ const ENQUEUE_TIMEOUT_MS = 3_000;
 
 export interface ReviewJobData {
   reviewId: string;
+  /** How often the job already waited for GitHub's request limit. */
+  rateLimitWaits?: number;
 }
 
 @Injectable()

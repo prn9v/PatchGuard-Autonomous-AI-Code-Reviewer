@@ -11,7 +11,7 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 import { REVIEW_QUEUE } from '../../src/shared/constants/reviews';
 import { WEBHOOK_QUEUE } from '../../src/shared/constants/webhooks';
 import { signWebhookBody } from '../../src/shared/utils/webhook-signature';
-import { TEST_WEBHOOK_SECRET } from './constants';
+import { SANDBOX_TOKEN, TEST_WEBHOOK_SECRET } from './constants';
 import { FakeGithub } from './fake-github';
 
 export interface Session {
@@ -36,8 +36,10 @@ export class TestApp {
     readonly reviewQueue: Queue,
   ) {}
 
-  /** Without Gemini settings no review starts, as in an installation without a key. */
-  static async create(gemini?: GeminiSettings): Promise<TestApp> {
+  /** Without Gemini settings no review starts, as in an installation without a key. Without a sandbox, nothing is tested. */
+  static async create(gemini?: GeminiSettings, sandboxUrl = ''): Promise<TestApp> {
+    process.env.SANDBOX_URL = sandboxUrl;
+    process.env.SANDBOX_TOKEN = sandboxUrl && SANDBOX_TOKEN;
     process.env.GEMINI_API_KEY = gemini?.apiKey ?? '';
     process.env.GEMINI_MODEL = gemini?.model ?? '';
     process.env.GEMINI_API_URL = gemini?.apiUrl ?? 'https://generativelanguage.googleapis.com';

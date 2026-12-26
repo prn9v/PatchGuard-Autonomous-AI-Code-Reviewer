@@ -13,11 +13,13 @@ import { ReviewsService } from '../reviews/reviews.service';
 import type { ListFindingsDto, StartReviewDto } from './dto/investigation-query.dto';
 import {
   AgentLogDto,
+  findingInclude,
   FindingResponseDto,
   HistoryEntryDto,
   InvestigationResponseDto,
   InvestigationTaskDto,
 } from './dto/investigation-response.dto';
+import { verificationInclude, VerificationRunDto } from './dto/verification-response.dto';
 import type { ReviewProgress } from './graph/progress';
 import { ReviewStore } from './review-store.service';
 
@@ -53,6 +55,10 @@ export class AiService {
       throw new ConflictException('This commit was already reviewed. Set restart to review it again.');
     }
 
+    if (run.status === ReviewRunStatus.AWAITING_APPROVAL && !restart) {
+      throw new ConflictException('This review waits for a decision. Set restart to review the commit again.');
+    }
+
     await this.store.reopen(run.id, restart);
     try {
       await this.queue.enqueue(run.id);
@@ -77,6 +83,7 @@ export class AiService {
         where,
         // The enum starts with CRITICAL, so descending importance is ascending order.
         orderBy: [{ severity: sortOrder === 'desc' ? 'asc' : 'desc' }, { confidence: sortOrder }, { id: 'asc' }],
+        include: findingInclude,
         ...toSkipTake(query),
       }),
       this.prisma.finding.count({ where }),
@@ -114,6 +121,16 @@ export class AiService {
       },
       tokenUsage: { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens },
     };
+  }
+
+  async verification(user: AuthenticatedUser, reviewId: string): Promise<VerificationRunDto[]> {
+    await this.reviews.get(user, reviewId);
+    const runs = await this.prisma.verificationRun.findMany({
+      where: { reviewRunId: reviewId },
+      include: verificationInclude,
+      orderBy: [{ target: 'asc' }, { projectRoot: 'asc' }],
+    });
+    return runs.map(VerificationRunDto.from);
   }
 
   async logs(user: AuthenticatedUser, reviewId: string, query: PaginationQueryDto): Promise<Paginated<AgentLogDto>> {

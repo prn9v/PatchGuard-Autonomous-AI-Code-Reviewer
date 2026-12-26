@@ -18,6 +18,20 @@ export function LineCounts({ additions, deletions }: { additions: number; deleti
   );
 }
 
+export function DiffLines({ diff, className }: { diff: string; className?: string }) {
+  return (
+    <pre className={cn("overflow-x-auto bg-background py-2 font-mono text-xs leading-5", className)}>
+      <code className="inline-block min-w-full">
+        {diff.split("\n").map((line, index) => (
+          <span key={index} className={cn("block px-4", lineStyle(line))}>
+            {line || " "}
+          </span>
+        ))}
+      </code>
+    </pre>
+  );
+}
+
 export function FileDiff({ file }: { file: PullRequestFile }) {
   return (
     <details className="group border-b last:border-0">
@@ -36,15 +50,7 @@ export function FileDiff({ file }: { file: PullRequestFile }) {
         <LineCounts additions={file.additions} deletions={file.deletions} />
       </summary>
       {file.patch ? (
-        <pre className="overflow-x-auto border-t bg-background py-2 font-mono text-xs leading-5">
-          <code className="inline-block min-w-full">
-            {file.patch.split("\n").map((line, index) => (
-              <span key={index} className={cn("block px-4", lineStyle(line))}>
-                {line || " "}
-              </span>
-            ))}
-          </code>
-        </pre>
+        <DiffLines diff={file.patch} className="border-t" />
       ) : (
         <p className="border-t bg-background px-4 py-3 text-sm text-muted-foreground">
           GitHub does not provide a text diff for this file. It is binary, very large or unchanged.

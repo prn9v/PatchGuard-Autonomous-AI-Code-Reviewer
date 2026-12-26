@@ -25,12 +25,14 @@ Open <https://github.com/settings/apps/new>, or the same page under your organiz
 | Request user authorization (OAuth) during installation | **On.** PatchGuard uses it to confirm which repositories each person can read. |
 | Webhook URL | Your smee channel, or `https://<tunnel>/api/webhooks/github` |
 | Webhook secret | Output of `openssl rand -hex 32` |
-| Repository permissions | Contents: read-only. Pull requests: read-only. Metadata: read-only (automatic). |
+| Repository permissions | Contents: read-only. Pull requests: **read and write**, to publish reviews. Metadata: read-only (automatic). |
 | Subscribe to events | Pull request |
 
 GitHub always sends the `installation` and `installation_repositories` events, so they are not in the list.
 
 Leave the webhook's content type as `application/json`.
+
+**If you registered the app before reviews could be published:** open the app's **Permissions & events** page, set Pull requests to read and write, and save. Then accept the new permission for each installation: GitHub sends an email, and shows the request under **Settings > Applications > Installed GitHub Apps**. Until then, publishing fails with a message that says so.
 
 ## 3. Copy the credentials
 

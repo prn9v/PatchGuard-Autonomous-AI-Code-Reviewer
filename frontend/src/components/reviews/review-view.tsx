@@ -3,10 +3,14 @@
 import { FileXIcon, RadioIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { AgentHistory } from "@/components/reviews/agent-history";
+import { ApprovalPanel } from "@/components/reviews/approval-panel";
 import { FindingsPanel } from "@/components/reviews/findings-panel";
 import { ChangedFiles, TaskList } from "@/components/reviews/investigation-lists";
+import { PatchesPanel } from "@/components/reviews/patches-panel";
+import { PublicationPanel } from "@/components/reviews/publication-panel";
 import { ReviewActions } from "@/components/reviews/review-actions";
 import { ReviewSidebar } from "@/components/reviews/review-sidebar";
+import { VerificationPanel } from "@/components/reviews/verification-panel";
 import { EmptyState, ErrorState } from "@/components/shared/states";
 import { ReviewStatusBadge } from "@/components/shared/status-badges";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +24,17 @@ import { ApiError } from "@/lib/api";
 import { formatCount, shortSha } from "@/lib/format";
 import type { Review } from "@/types/api";
 
-const TABS = ["findings", "rejected", "tasks", "files", "history"] as const;
+const TABS = [
+  "approval",
+  "findings",
+  "verification",
+  "patches",
+  "publication",
+  "rejected",
+  "tasks",
+  "files",
+  "history",
+] as const;
 
 export function ReviewView({ id }: { id: string }) {
   const { data: review, error, refetch } = useReview(id);
@@ -54,10 +68,12 @@ export function ReviewView({ id }: { id: string }) {
 function ReviewDetail({ review }: { review: Review }) {
   const { pullRequest, status } = review;
   const active = isActive(status);
-  const stream = useReviewStream(review.id, active);
+  const awaiting = status === "AWAITING_APPROVAL";
+  // Someone else may decide while this page is open.
+  const stream = useReviewStream(review.id, active || awaiting);
   const investigation = useInvestigation(review.id);
   const { searchParams, setParams } = useListParams();
-  const tab = oneOf(searchParams.get("tab"), TABS) ?? "findings";
+  const tab = oneOf(searchParams.get("tab"), TABS) ?? (awaiting ? "approval" : "findings");
   const { data } = investigation;
   const count = (value: number | undefined) => (value === undefined ? "" : ` ${formatCount(value)}`);
 
@@ -77,7 +93,7 @@ function ReviewDetail({ review }: { review: Review }) {
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
           <ReviewStatusBadge status={status} />
-          {active && <StreamBadge state={stream} />}
+          {(active || awaiting) && <StreamBadge state={stream} />}
           <span>
             Investigation of commit <code className="text-xs">{shortSha(review.commitSha)}</code>
           </span>
@@ -91,7 +107,7 @@ function ReviewDetail({ review }: { review: Review }) {
         >
           <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
           <div>
-            <p className="font-medium">The investigation stopped</p>
+            <p className="font-medium">The review stopped</p>
             <p className="mt-0.5">
               {review.failureReason ?? "An unexpected error occurred."} Starting it again continues with the step that
               failed.
@@ -109,14 +125,30 @@ function ReviewDetail({ review }: { review: Review }) {
           className="min-w-0"
         >
           <TabsList>
+            <TabsTrigger value="approval">Approval</TabsTrigger>
             <TabsTrigger value="findings">Findings{count(data?.findings.accepted)}</TabsTrigger>
+            <TabsTrigger value="verification">Verification</TabsTrigger>
+            <TabsTrigger value="patches">Fixes</TabsTrigger>
+            <TabsTrigger value="publication">Publication</TabsTrigger>
             <TabsTrigger value="rejected">Rejected{count(data?.findings.rejected)}</TabsTrigger>
             <TabsTrigger value="tasks">Checks{count(data?.tasks.length)}</TabsTrigger>
             <TabsTrigger value="files">Changed files{count(data?.progress?.changedFiles.length)}</TabsTrigger>
             <TabsTrigger value="history">Agent history</TabsTrigger>
           </TabsList>
+          <TabsContent value="approval">
+            <ApprovalPanel reviewId={review.id} reviewStatus={status} />
+          </TabsContent>
           <TabsContent value="findings">
             <FindingsPanel reviewId={review.id} reviewStatus={status} />
+          </TabsContent>
+          <TabsContent value="verification">
+            <VerificationPanel reviewId={review.id} reviewStatus={status} />
+          </TabsContent>
+          <TabsContent value="patches">
+            <PatchesPanel reviewId={review.id} />
+          </TabsContent>
+          <TabsContent value="publication">
+            <PublicationPanel reviewId={review.id} />
           </TabsContent>
           <TabsContent value="rejected">
             <FindingsPanel reviewId={review.id} reviewStatus={status} status="REJECTED" />

@@ -51,7 +51,7 @@ export class FindingCriticAgent implements InvestigationAgent {
 
     const reviews = await this.review(state, unique, context);
     const mayContinue =
-      state.iterationCount < context.limits.maxIterations && !budgetSpent(state, context.limits, context.meter.usage);
+      state.iterationCount - state.roundBase.iterations < context.limits.maxIterations && !budgetSpent(state, context.limits, context.meter.usage);
 
     const accepted: FindingState[] = [];
     const undecided: { finding: FindingState; review: CriticReview | undefined }[] = [];
@@ -88,7 +88,7 @@ export class FindingCriticAgent implements InvestigationAgent {
         verifiedFindings: [...state.verifiedFindings, ...accepted],
         rejectedFindings: [...state.rejectedFindings, ...rejected],
         iterationCount: next.tasks.length > 0 ? state.iterationCount + 1 : state.iterationCount,
-        workflowStatus: next.tasks.length > 0 ? 'EXPLORING' : 'CRITIQUING',
+        workflowStatus: next.tasks.length > 0 ? 'EXPLORING' : state.verifiedFindings.length + accepted.length > 0 ? 'VERIFYING' : 'CRITIQUING',
       },
       input: `${state.generatedFindings.length} possible findings`,
       output: `${accepted.length} accepted, ${rejected.length} rejected, ${waiting.length} need more code`,

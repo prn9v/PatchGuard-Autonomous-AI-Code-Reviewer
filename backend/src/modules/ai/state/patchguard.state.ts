@@ -1,15 +1,19 @@
 import { Annotation } from '@langchain/langgraph';
 import type {
+  ApprovalDecision,
   ChangedFile,
   DetectedSymbol,
   ExploredFile,
   FindingState,
+  FindingVerification,
   HistoryEntry,
   InvestigationTaskState,
   ParsedHunk,
   RelevantCode,
+  ReviewOutcome,
   RiskAssessment,
   RiskSignal,
+  RoundBase,
   TokenUsage,
   WorkflowStatus,
 } from './investigation.types';
@@ -55,6 +59,12 @@ export const PatchGuardAnnotation = Annotation.Root({
     default: () => ({ inputTokens: 0, outputTokens: 0, requests: 0 }),
   }),
   iterationCount: replaceable<number>(() => 0),
+  roundBase: replaceable<RoundBase>(() => ({ iterations: 0, tokens: 0 })),
+  verifications: list<FindingVerification>(),
+  /** The request that a person has to answer, and the answer. */
+  approvalRequestId: replaceable<string | null>(() => null),
+  decision: replaceable<ApprovalDecision | null>(() => null),
+  outcome: replaceable<ReviewOutcome | null>(() => null),
   finalSummary: replaceable<string>(() => ''),
   workflowStatus: replaceable<WorkflowStatus>(() => 'PLANNING'),
 });

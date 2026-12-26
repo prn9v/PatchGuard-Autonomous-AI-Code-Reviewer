@@ -84,6 +84,8 @@ export const finding: Finding = {
   status: "ACCEPTED",
   rejectionReason: null,
   criticNotes: null,
+  editedAt: null,
+  verification: null,
   createdAt: "2026-12-01T10:01:00.000Z",
 };
 

@@ -1,15 +1,19 @@
-import { MemorySaver } from '@langchain/langgraph';
+import { Command, isInterrupted, MemorySaver } from '@langchain/langgraph';
 import { emptyState, LIMITS } from '../../../../test/support/agent-harness';
-import type { InvestigationAgent } from '../agents/agent';
 import { CodeExplorerAgent } from '../agents/code-explorer.agent';
 import { DiffPlannerAgent } from '../agents/diff-planner.agent';
 import { FindingCriticAgent } from '../agents/finding-critic.agent';
+import { FindingEditorAgent } from '../agents/finding-editor.agent';
 import { FindingGeneratorAgent } from '../agents/finding-generator.agent';
+import { PatchGeneratorAgent } from '../agents/patch-generator.agent';
+import { ReinvestigationPlannerAgent } from '../agents/reinvestigation-planner.agent';
+import { ReviewPublisherAgent } from '../agents/review-publisher.agent';
 import { RiskClassifierAgent } from '../agents/risk-classifier.agent';
-import type { FindingState, InvestigationTaskState } from '../state/investigation.types';
+import { SandboxedVerifierAgent } from '../agents/sandboxed-verifier.agent';
+import type { ApprovalDecision, FindingState, InvestigationTaskState } from '../state/investigation.types';
 import type { PatchGuardState, PatchGuardUpdate } from '../state/patchguard.state';
-import { InvestigationGraph } from './investigation.graph';
-import { afterClassifier, afterCritic, afterGenerator, afterPlanner } from './routing';
+import { type ApprovalAnswer, InvestigationGraph } from './investigation.graph';
+import { afterApproval, afterClassifier, afterCritic, afterGenerator, afterPlanner, type Step } from './routing';
 import { summarize } from './summary';
 
 const task = (overrides: Partial<InvestigationTaskState> = {}): InvestigationTaskState => ({
@@ -54,6 +58,26 @@ describe('routing', () => {
     expect(afterCritic(3)(state)).toBe('code_symbol_explorer');
     expect(afterCritic(3)({ ...state, iterationCount: 4 })).toBe('finalize');
     expect(afterCritic(3)(withTasks(task({ status: 'COMPLETED' })))).toBe('finalize');
+    // A person asked for another investigation after the first one used all rounds.
+    expect(afterCritic(3)({ ...state, iterationCount: 4, roundBase: { iterations: 3, tokens: 0 } })).toBe('code_symbol_explorer');
+  });
+
+  it('never skips the verifier when there are findings', () => {
+    const verifiedFindings = [{} as FindingState];
+    expect(afterCritic(3)({ ...withTasks(task({ status: 'COMPLETED' })), verifiedFindings })).toBe('sandboxed_verifier');
+    expect(afterClassifier({ ...withTasks(task({ status: 'DISMISSED' })), verifiedFindings })).toBe('sandboxed_verifier');
+  });
+
+  it('publishes only after an approval', () => {
+    const next = (action?: ApprovalDecision['action']) =>
+      afterApproval(emptyState({ decision: action ? ({ action } as ApprovalDecision) : null }));
+    expect(next('APPROVE')).toBe('review_publisher');
+    expect([next('REJECT'), next('EXPIRE'), next()]).toEqual(['finalize', 'finalize', 'finalize']);
+    expect([next('EDIT'), next('GENERATE_PATCHES'), next('REINVESTIGATE')]).toEqual([
+      'finding_editor',
+      'patch_generator',
+      'reinvestigation_planner',
+    ]);
   });
 });
 
@@ -64,15 +88,21 @@ describe('InvestigationGraph', () => {
     new RiskClassifierAgent(),
     new FindingGeneratorAgent(),
     new FindingCriticAgent(),
+    // Their steps are replaced below, so they need no services.
+    new SandboxedVerifierAgent(null as never, null as never),
+    new FindingEditorAgent(),
+    new ReinvestigationPlannerAgent(),
+    new PatchGeneratorAgent(),
+    new ReviewPublisherAgent(null as never),
   ] as const;
   const graph = new InvestigationGraph(...agents);
-  const [planner, explorer, classifier, generator, critic] = agents.map(({ name }) => name);
+  const [planner, explorer, classifier, generator, critic, verifier, editor, replanner, , publisher] = agents.map(({ name }) => name);
 
   /** Replaces what each agent does, but keeps the real graph and routing. */
   const compile = (steps: Record<string, (state: PatchGuardState) => PatchGuardUpdate>, saver?: MemorySaver) => {
     const visited: string[] = [];
-    const compiled = graph.compile(
-      (agent: InvestigationAgent, state) => {
+    const compiled = graph.compile({
+      run: (agent, state) => {
         visited.push(agent.name);
         return Promise.resolve({
           investigationHistory: [{ at: '', agent: agent.name, iteration: state.iterationCount, summary: '' }],
@@ -80,13 +110,17 @@ describe('InvestigationGraph', () => {
           ...steps[agent.name]!(state),
         });
       },
-      (state) => {
+      requestApproval: () => {
+        visited.push('request');
+        return Promise.resolve({ approvalRequestId: 'request' });
+      },
+      finalize: (state) => {
         visited.push('finalize');
         return Promise.resolve({ finalSummary: summarize(state), workflowStatus: 'COMPLETED' });
       },
-      LIMITS.maxIterations,
-      saver,
-    );
+      maxIterations: LIMITS.maxIterations,
+      checkpointer: saver,
+    });
     return { compiled, visited };
   };
   const setStatus = (status: InvestigationTaskState['status']) => (state: PatchGuardState) => ({
@@ -100,6 +134,47 @@ describe('InvestigationGraph', () => {
     [critic!]: () => ({}),
   };
   const options = { configurable: { thread_id: 't' } };
+  const answer = (decision: ApprovalDecision) => new Command<ApprovalAnswer, PatchGuardUpdate, Step>({ resume: { approvalRequestId: 'request', decision } });
+  const accept = () => ({ verifiedFindings: [{ findingId: 'f' } as FindingState] });
+
+  it('stops for a person, and continues from the same checkpoint with each answer', async () => {
+    const saver = new MemorySaver();
+    const all = {
+      ...steps,
+      [critic!]: accept,
+      [verifier!]: () => ({}),
+      [editor!]: () => ({}),
+      [replanner!]: () => ({ investigationTasks: [task()], roundBase: { iterations: 1, tokens: 0 }, iterationCount: 2 }),
+      [publisher!]: () => ({ outcome: 'PUBLISHED' as const }),
+    };
+    const first = compile(all, saver);
+    expect(isInterrupted(await first.compiled.invoke({ reviewId: 'r' }, options))).toBe(true);
+    expect(first.visited).toEqual([planner, explorer, classifier, generator, critic, verifier, 'request']);
+
+    // Another process, with nothing but the stored checkpoint.
+    const second = compile(all, saver);
+    expect(isInterrupted(await second.compiled.invoke(answer({ action: 'EDIT', edits: [], decidedAt: '' }), options))).toBe(true);
+    expect(second.visited).toEqual([editor, 'request']);
+
+    const third = compile(all, saver);
+    await third.compiled.invoke(answer({ action: 'REINVESTIGATE', note: '', findingIds: [] }), options);
+    expect(third.visited).toEqual([replanner, explorer, classifier, generator, critic, verifier, 'request']);
+
+    const fourth = compile(all, saver);
+    const result = await fourth.compiled.invoke(answer({ action: 'APPROVE' }), options);
+    expect(fourth.visited).toEqual([publisher, 'finalize']);
+    expect(result).toMatchObject({ outcome: 'PUBLISHED', workflowStatus: 'COMPLETED' });
+    expect((await fourth.compiled.getState(options)).next).toEqual([]);
+  });
+
+  it('ends without the publisher when a person rejects', async () => {
+    const saver = new MemorySaver();
+    const { compiled, visited } = compile({ ...steps, [critic!]: accept, [verifier!]: () => ({}) }, saver);
+    await compiled.invoke({ reviewId: 'r' }, options);
+    const result = await compiled.invoke(answer({ action: 'REJECT', note: null }), options);
+    expect(visited.slice(-2)).toEqual(['request', 'finalize']);
+    expect(result.outcome).toBe('REJECTED');
+  });
 
   it('runs the agents in order and adds up tokens and history', async () => {
     const { compiled, visited } = compile(steps);

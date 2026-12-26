@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import type { InvestigationLimits } from '../../../config/configuration';
 import type { ReviewEvent } from '../../../shared/constants/reviews';
+import type { PullRequestRef } from '../../github/github-api.service';
 import type { GeminiService } from '../gemini/gemini.service';
 import type { TokenMeter } from '../gemini/token-meter';
 import type { TokenUsage } from '../state/investigation.types';
@@ -23,11 +24,18 @@ export interface PullRequestContext {
 /** What an agent can use besides the state. None of it is stored in checkpoints. */
 export interface AgentContext {
   pullRequest: PullRequestContext;
+  /** Where the pull request is on GitHub. */
+  ref: PullRequestRef;
   reader: RepositoryReader;
   gemini: Pick<GeminiService, 'generate'>;
   limits: InvestigationLimits;
   meter: TokenMeter;
   signal: AbortSignal;
+  /**
+   * Writes something before the agent is finished, while this worker still
+   * holds the review. Throws when it was cancelled or taken over.
+   */
+  record: (work: (tx: Prisma.TransactionClient) => Promise<void>) => Promise<void>;
 }
 
 export interface ReviewEventInput {
@@ -55,9 +63,10 @@ export interface InvestigationAgent {
   run(state: PatchGuardState, context: AgentContext): Promise<AgentResult>;
 }
 
-/** Whether a review has used up its token budget, including the step that is running. */
+export const usedTokens = ({ tokenUsage }: PatchGuardState): number => tokenUsage.inputTokens + tokenUsage.outputTokens;
+
+/** Whether this round of investigation has used up its token budget, including the step that is running. */
 export const budgetSpent = (state: PatchGuardState, limits: InvestigationLimits, running?: TokenUsage): boolean =>
-  state.tokenUsage.inputTokens +
-    state.tokenUsage.outputTokens +
+  usedTokens(state) - state.roundBase.tokens +
     (running ? running.inputTokens + running.outputTokens : 0) >=
   limits.maxTokensPerReview;

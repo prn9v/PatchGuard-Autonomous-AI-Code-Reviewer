@@ -56,7 +56,7 @@ export interface Repository {
 export const PULL_REQUEST_STATUSES = ["OPEN", "CLOSED", "MERGED"] as const;
 export type PullRequestStatus = (typeof PULL_REQUEST_STATUSES)[number];
 
-export const REVIEW_STATUSES = ["PENDING", "RUNNING", "COMPLETED", "FAILED", "CANCELLED"] as const;
+export const REVIEW_STATUSES = ["PENDING", "RUNNING", "AWAITING_APPROVAL", "COMPLETED", "FAILED", "CANCELLED"] as const;
 export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
 
 export interface PullRequest {
@@ -223,7 +223,161 @@ export interface Finding {
   status: FindingStatus;
   rejectionReason: string | null;
   criticNotes: string | null;
+  /** When a person last changed the text. */
+  editedAt: string | null;
+  /** What running the code showed. Null before the sandbox was used. */
+  verification: { status: SandboxVerdict; explanation: string; source: string | null } | null;
   createdAt: string;
+}
+
+export type SandboxVerdict =
+  | "VERIFIED"
+  | "PARTIALLY_VERIFIED"
+  | "NOT_REPRODUCED"
+  | "INCONCLUSIVE"
+  | "EXECUTION_FAILED";
+
+export interface VerificationStep {
+  kind: "install" | "test" | "analysis";
+  tool: string;
+  command: string;
+  outcome: "PASSED" | "FAILED" | "ERROR" | "TIMEOUT" | "OUT_OF_MEMORY";
+  exitCode: number | null;
+  /** Milliseconds. */
+  durationMs: number;
+  testCount: number;
+  stdout: string;
+  stderr: string;
+}
+
+export interface VerificationResult {
+  id: string;
+  findingId: string | null;
+  kind: "FINDING" | "TEST" | "ANALYSIS";
+  testName: string;
+  status: SandboxVerdict | "PASSED" | "FAILED" | "SKIPPED";
+  output: string | null;
+  errorOutput: string | null;
+}
+
+/** One project of one commit, executed in the sandbox. */
+export interface VerificationRun {
+  id: string;
+  status: "RUNNING" | "COMPLETED" | "SKIPPED" | "EXECUTION_FAILED";
+  /** BASE is the commit before the change. */
+  target: "HEAD" | "BASE";
+  executionEnvironment: string | null;
+  projectRoot: string;
+  commitSha: string;
+  startedAt: string;
+  completedAt: string | null;
+  duration: number | null;
+  exitCode: number | null;
+  notes: string[];
+  steps: VerificationStep[];
+  results: VerificationResult[];
+}
+
+export interface Person {
+  id: string;
+  name: string;
+}
+
+export type ApprovalStatus =
+  | "PENDING"
+  | "APPROVED"
+  | "REJECTED"
+  | "EDITED"
+  | "PATCHES_REQUESTED"
+  | "REINVESTIGATION_REQUESTED"
+  | "EXPIRED"
+  | "CANCELLED";
+
+export interface ApprovalRequest {
+  id: string;
+  revision: number;
+  status: ApprovalStatus;
+  requestedBy: Person | null;
+  decidedBy: Person | null;
+  note: string | null;
+  createdAt: string;
+  expiresAt: string;
+  decidedAt: string | null;
+}
+
+export interface ApprovalState {
+  reviewStatus: ReviewStatus;
+  /** The request that waits for an answer. */
+  current: ApprovalRequest | null;
+  /** Latest first. */
+  history: ApprovalRequest[];
+  canDecide: boolean;
+  /** Why this person cannot decide. */
+  reason: string | null;
+}
+
+export interface FindingEdit {
+  findingId: string;
+  title?: string;
+  description?: string;
+  severity?: Severity;
+  impact?: string;
+  suggestedFix?: string | null;
+  lineNumber?: number;
+  endLine?: number;
+  exclude?: boolean;
+}
+
+export interface SuggestedPatch {
+  id: string;
+  findingId: string;
+  findingTitle: string;
+  status: "PROPOSED" | "APPROVED" | "REJECTED" | "INVALID";
+  filePath: string;
+  startLine: number;
+  endLine: number;
+  originalCode: string;
+  suggestedCode: string;
+  unifiedDiff: string;
+  explanation: string;
+  failureReason: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+}
+
+export interface InlineComment {
+  findingId: string;
+  path: string;
+  line: number;
+  startLine: number | null;
+  /** Markdown. */
+  body: string;
+}
+
+export interface PublishedReview {
+  id: string;
+  githubReviewId: string | null;
+  reviewStatus: "PUBLISHING" | "PUBLISHED" | "FAILED";
+  htmlUrl: string | null;
+  body: string;
+  comments: InlineComment[];
+  failureReason: string | null;
+  publishedBy: Person | null;
+  publishedAt: string | null;
+  createdAt: string;
+}
+
+export interface Publication {
+  /** Only while the review waits for approval. */
+  preview: {
+    body: string;
+    comments: InlineComment[];
+    /** Findings described in the summary, because their lines are not in the diff. */
+    inSummary: string[];
+    withheld: { findingId: string; reason: string }[];
+  } | null;
+  /** Latest first. */
+  reviews: PublishedReview[];
 }
 
 export interface InvestigatedFile {
@@ -251,6 +405,10 @@ export type InvestigationStage =
   | "CLASSIFYING"
   | "INVESTIGATING"
   | "CRITIQUING"
+  | "VERIFYING"
+  | "AWAITING_APPROVAL"
+  | "GENERATING_FIXES"
+  | "PUBLISHING"
   | "COMPLETED";
 
 export interface InvestigationProgress {

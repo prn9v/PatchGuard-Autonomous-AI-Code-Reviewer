@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, PullRequest, PullRequestStatus, ReviewRunStatus } from '@prisma/client';
+import { ApprovalStatus, Prisma, PullRequest, PullRequestStatus, ReviewRunStatus } from '@prisma/client';
 import { Paginated } from '../../common/dto/paginated';
 import { toSkipTake } from '../../common/dto/pagination-query.dto';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -64,10 +64,15 @@ export class ReviewsService {
     await tx.reviewRun.updateMany({
       where: {
         pullRequestId,
-        status: { in: [ReviewRunStatus.PENDING, ReviewRunStatus.RUNNING] },
+        status: { in: [ReviewRunStatus.PENDING, ReviewRunStatus.RUNNING, ReviewRunStatus.AWAITING_APPROVAL] },
         ...(isOpen ? { commitSha: { not: commitSha } } : {}),
       },
       data: { status: ReviewRunStatus.CANCELLED, completedAt: new Date() },
+    });
+    // Nobody can approve a review that was cancelled.
+    await tx.approvalRequest.updateMany({
+      where: { status: ApprovalStatus.PENDING, reviewRun: { pullRequestId, status: ReviewRunStatus.CANCELLED } },
+      data: { status: ApprovalStatus.CANCELLED, decidedAt: new Date() },
     });
     if (!isOpen) return null;
 

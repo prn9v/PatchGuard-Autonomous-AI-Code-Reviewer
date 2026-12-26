@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FindingQuery, type ReviewQuery, reviewsService } from "@/services/reviews.service";
+import { type Decision, type FindingQuery, type ReviewQuery, reviewsService } from "@/services/reviews.service";
 import type { ReviewStatus } from "@/types/api";
 
 /** Catches changes that the live stream could not deliver. */
@@ -50,6 +50,41 @@ export function useAgentLogs(id: string, page: number) {
     queryKey: ["reviews", "detail", id, "logs", page],
     queryFn: () => reviewsService.logs(id, { page, pageSize: LOGS_PER_PAGE }),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** The live stream reloads these along with the review: they share its key. */
+export function useVerification(id: string, status: ReviewStatus) {
+  return useQuery({
+    queryKey: ["reviews", "detail", id, "verification"],
+    queryFn: () => reviewsService.verification(id),
+    refetchInterval: isActive(status) ? ACTIVE_REFRESH_MS : false,
+  });
+}
+
+export function useApproval(id: string) {
+  return useQuery({ queryKey: ["reviews", "detail", id, "approval"], queryFn: () => reviewsService.approval(id) });
+}
+
+export function usePublication(id: string) {
+  return useQuery({ queryKey: ["reviews", "detail", id, "publication"], queryFn: () => reviewsService.publication(id) });
+}
+
+export function usePatches(id: string) {
+  return useQuery({ queryKey: ["reviews", "detail", id, "patches"], queryFn: () => reviewsService.patches(id) });
+}
+
+export function useDecision(id: string) {
+  const refresh = useRefreshReviews();
+  return useMutation({ mutationFn: (decision: Decision) => reviewsService.decide(id, decision), onSettled: refresh });
+}
+
+export function usePatchDecision(id: string) {
+  const refresh = useRefreshReviews();
+  return useMutation({
+    mutationFn: ({ patchId, action }: { patchId: string; action: "approve" | "reject" }) =>
+      reviewsService.decidePatch(id, patchId, action),
+    onSettled: refresh,
   });
 }
 
