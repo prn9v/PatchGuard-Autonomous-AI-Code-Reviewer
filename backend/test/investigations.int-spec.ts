@@ -81,7 +81,7 @@ describe('AI investigations (integration)', () => {
       ],
     });
     await deliver();
-    const run = await reach('COMPLETED');
+    const run = await reach('AWAITING_APPROVAL');
     expect(run).toMatchObject({ totalFindings: 2, failureReason: null, attempt: 1 });
     expect(run.summary).toContain('2 findings: 2 high');
 
@@ -109,9 +109,9 @@ describe('AI investigations (integration)', () => {
 
     const investigation = await t.get(`/api/reviews/${run.id}/investigation`, admin).expect(200);
     expect(investigation.body.data).toMatchObject({
-      status: 'COMPLETED',
+      status: 'AWAITING_APPROVAL',
       findings: { accepted: 2, rejected: 3, candidates: 0 },
-      progress: { stage: 'COMPLETED', iteration: 1, relatedTests: ['test/payments/payment.service.spec.ts'] },
+      progress: { stage: 'AWAITING_APPROVAL', iteration: 1, relatedTests: ['test/payments/payment.service.spec.ts'] },
     });
     const { tokenUsage, history, tasks } = investigation.body.data;
     expect(tokenUsage.inputTokens).toBe(gemini.calls.length * 100);
@@ -125,7 +125,8 @@ describe('AI investigations (integration)', () => {
         'finding_generated',
         'finding_accepted',
         'finding_rejected',
-        'investigation_completed',
+        'verification_completed',
+        'approval_requested',
       ]),
     );
 
@@ -136,6 +137,7 @@ describe('AI investigations (integration)', () => {
       ['Risk Classifier', 'gemini-test'],
       ['AI Finding Generator', 'gemini-test'],
       ['Finding Critic', 'gemini-test'],
+      ['SandboxedVerifier', null],
     ]);
     // Checkpoints are in their own schema, and no prompt contains the .env file.
     expect(await checkpointsOf(run.threadId)).toBeGreaterThan(5);
@@ -151,7 +153,7 @@ describe('AI investigations (integration)', () => {
       ),
     });
     await deliver();
-    const run = await reach('COMPLETED');
+    const run = await reach('AWAITING_APPROVAL');
     expect(run.totalFindings).toBe(1);
     expect(gemini.countOf('critic')).toBe(2);
     expect(gemini.calls.at(-1)?.prompt).toContain(`requested: JwtGuard in ${GUARD}`);
@@ -184,7 +186,7 @@ describe('AI investigations (integration)', () => {
     const recovered = t.app.get(ReviewRecoveryService);
     await recovered.recover();
 
-    const after = await reach('COMPLETED');
+    const after = await reach('AWAITING_APPROVAL');
     expect(after).toMatchObject({ id: before.id, threadId: before.threadId, totalFindings: 1 });
     expect(after.attempt).toBeGreaterThan(before.attempt);
     // Planning and classification were not paid for twice.
@@ -206,16 +208,16 @@ describe('AI investigations (integration)', () => {
     gemini.replies.critic = HAPPY_PATH.critic;
     const { body } = await t.post(`/api/reviews/${failed.pullId}/start`, admin).expect(202);
     expect(body.data).toMatchObject({ id: failed.id, failureReason: null });
-    expect(await reach('COMPLETED')).toMatchObject({ totalFindings: 1 });
+    expect(await reach('AWAITING_APPROVAL')).toMatchObject({ totalFindings: 1 });
     expect(gemini.countOf('planner')).toBe(1);
   });
 
   it('reviews a finished commit again only on request', async () => {
     await deliver();
-    const first = await reach('COMPLETED');
+    const first = await reach('AWAITING_APPROVAL');
     await t.post(`/api/reviews/${first.pullId}/start`, admin).expect(409);
     await t.post(`/api/reviews/${first.pullId}/start`, admin, { restart: true }).expect(202);
-    const second = await until(currentRun, (run) => run.status === 'COMPLETED' && run.attempt === 2, 'the second review');
+    const second = await until(currentRun, (run) => run.status === 'AWAITING_APPROVAL' && run.attempt === 2, 'the second review');
     expect(second.threadId).not.toBe(first.threadId);
     expect(gemini.countOf('planner')).toBe(2);
     expect(await t.prisma.finding.count()).toBe(1);
@@ -239,7 +241,7 @@ describe('AI investigations (integration)', () => {
     gemini.replies = { ...HAPPY_PATH };
     await until(async () => (await t.reviewQueue.getActiveCount()), (count) => count === 0, 'the worker');
     await t.post(`/api/reviews/${pullId}/start`, admin).expect(202);
-    await reach('COMPLETED');
+    await reach('AWAITING_APPROVAL');
   });
 
   it('stops when a new commit arrives and reviews that one instead', async () => {
@@ -253,15 +255,25 @@ describe('AI investigations (integration)', () => {
     );
     gemini.replies = { ...HAPPY_PATH };
     await deliver('synchronize');
-    const current = await reach('COMPLETED');
+    const current = await reach('AWAITING_APPROVAL');
     release();
     expect(current.commitSha).toBe(sha('b'));
     expect((await t.prisma.reviewRun.findUniqueOrThrow({ where: { id: old.id } })).status).toBe('CANCELLED');
   });
 
-  it('removes the checkpoints of completed reviews', async () => {
+  /** Ends a review that waits for a person. */
+  const reject = async (reviewId: string) => {
+    const { body } = await t.get(`/api/reviews/${reviewId}/approval`, admin).expect(200);
+    await t.post(`/api/reviews/${reviewId}/reject`, admin, { approvalId: body.data.current.id }).expect(202);
+  };
+
+  it('removes the checkpoints of completed reviews, and only of those', async () => {
     await deliver();
-    const run = await reach('COMPLETED');
+    const run = await reach('AWAITING_APPROVAL');
+    await t.app.get(ReviewRecoveryService).recover();
+    expect(await checkpointsOf(run.threadId)).toBeGreaterThan(5);
+    await reject(run.id);
+    await reach('COMPLETED');
     await t.app.get(ReviewRecoveryService).recover();
     expect(await checkpointsOf(run.threadId)).toBe(0);
     expect((await currentRun()).threadId).toBeNull();
@@ -276,7 +288,7 @@ describe('AI investigations (integration)', () => {
 
   it('hides investigations from people without access to the repository', async () => {
     await deliver();
-    const run = await reach('COMPLETED');
+    const run = await reach('AWAITING_APPROVAL');
     const outsider = await t.createUser();
     for (const path of ['findings', 'investigation', 'logs', 'stream']) {
       await t.get(`/api/reviews/${run.id}/${path}`, outsider).expect(404);
@@ -332,9 +344,12 @@ describe('AI investigations (integration)', () => {
       const lastSeen = first.at(-1)!.id!;
       const rest = read(id, undefined, lastSeen);
       release();
+      // The stream stays open while the review waits.
+      await reach('AWAITING_APPROVAL');
+      await reject(id);
       const second = await rest;
       const events = second.map(({ event }) => event).filter((event) => event !== 'heartbeat');
-      expect(events).toEqual(expect.arrayContaining(['finding_generated', 'finding_accepted', 'investigation_completed']));
+      expect(events).toEqual(expect.arrayContaining(['finding_generated', 'finding_accepted', 'approval_requested', 'investigation_completed']));
       expect(events.at(-1)).toBe('stream_end');
       expect(second.at(-1)!.data).toEqual({ status: 'COMPLETED' });
 

@@ -94,3 +94,18 @@ export const criticOutputSchema = z.object({
   ),
 });
 export type CriticOutput = z.output<typeof criticOutputSchema>;
+
+export const patchOutputSchema = z.object({
+  fixable: z.boolean().describe('False when the problem cannot be fixed in this one file'),
+  edits: listOf(
+    z.object({
+      startLine: line.describe('First line to replace, as printed in front of the code'),
+      endLine: line.describe('Last line to replace'),
+      original: z.string().max(8_000).describe('The replaced lines, copied exactly and without line numbers'),
+      replacement: z.string().max(8_000).describe('The new lines with their indentation. Empty to delete the lines.'),
+    }),
+    5,
+  ),
+  explanation: text(1_000).describe('What the change does and why it solves the problem'),
+});
+export type PatchOutput = z.output<typeof patchOutputSchema>;

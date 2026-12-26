@@ -1,8 +1,8 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { doubleCharge, PLAN } from './payment-repo';
+import { doubleCharge, FIX, PLAN } from './payment-repo';
 
-export type AgentRole = 'planner' | 'classifier' | 'generator' | 'critic';
+export type AgentRole = 'planner' | 'classifier' | 'generator' | 'critic' | 'fixer';
 export interface GeminiCall {
   role: AgentRole | undefined;
   prompt: string;
@@ -17,6 +17,7 @@ const ROLES: [AgentRole, string][] = [
   ['classifier', 'You classify risk'],
   ['generator', 'You investigate one hypothesis'],
   ['critic', 'You are an independent, sceptical reviewer'],
+  ['fixer', 'You write the smallest correct fix'],
 ];
 
 /** The ids that a prompt asks about. */
@@ -54,6 +55,7 @@ export const HAPPY_PATH: Record<AgentRole, (call: GeminiCall) => Reply> = {
     conclusion: 'Done',
   }),
   critic: ({ prompt }) => ({ reviews: idsIn(prompt, 'findingId').map((id) => verdict(id)) }),
+  fixer: () => FIX,
 };
 
 /** A local HTTP server that speaks the part of the Gemini API that PatchGuard uses. */

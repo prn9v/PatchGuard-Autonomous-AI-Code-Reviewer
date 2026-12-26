@@ -15,6 +15,8 @@ import { ReviewStore } from './review-store.service';
 const RECOVERY_INTERVAL_MS = 60_000;
 const CONCURRENT_REVIEWS = 2;
 const RESUME_DELAY_MS = 1_000;
+const MAX_RATE_LIMIT_WAITS = 5;
+const MAX_RATE_LIMIT_WAIT_MS = 3_600_000;
 
 /** Runs investigations in the background, outside of HTTP requests. */
 @Processor(REVIEW_QUEUE, { concurrency: CONCURRENT_REVIEWS })
@@ -55,7 +57,9 @@ export class ReviewProcessor extends WorkerHost implements OnApplicationBootstra
     }
     const { reviewId } = job.data;
     try {
-      await this.investigations.run(reviewId, this.shutdown.signal);
+      // A decision can arrive while this job is still ending. Its own job would then be refused as a duplicate.
+      do await this.investigations.run(reviewId, this.shutdown.signal);
+      while (await this.store.isPending(reviewId));
     } catch (error) {
       if (error instanceof ReviewStoppedError) return;
       if (error instanceof WorkerShutdownError) {
@@ -63,8 +67,20 @@ export class ReviewProcessor extends WorkerHost implements OnApplicationBootstra
         await job.moveToDelayed(Date.now() + RESUME_DELAY_MS, token);
         throw new DelayedError();
       }
+      await this.waitForGithub(job, token, error);
       await this.handleFailure(job, error);
     }
+  }
+
+  /** GitHub says when its request limit ends. Trying earlier would only use up the attempts. */
+  private async waitForGithub(job: Job<ReviewJobData>, token: string | undefined, error: unknown): Promise<void> {
+    const waits = job.data.rateLimitWaits ?? 0;
+    if (!(error instanceof GithubApiError) || error.retryAfterMs === undefined || waits >= MAX_RATE_LIMIT_WAITS) return;
+    const delay = Math.min(error.retryAfterMs + RESUME_DELAY_MS, MAX_RATE_LIMIT_WAIT_MS);
+    this.logger.warn(`Review ${job.data.reviewId} waits ${Math.round(delay / 1_000)} s for GitHub's request limit`);
+    await job.updateData({ ...job.data, rateLimitWaits: waits + 1 });
+    await job.moveToDelayed(Date.now() + delay, token);
+    throw new DelayedError();
   }
 
   private async handleFailure(job: Job<ReviewJobData>, error: unknown): Promise<never> {

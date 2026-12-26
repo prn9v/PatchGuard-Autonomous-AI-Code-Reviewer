@@ -141,3 +141,17 @@ export const sqlInjection = (overrides: object = {}) =>
     relatedSymbols: [],
     ...overrides,
   });
+
+/** A correct fix for the double charge, as Gemini returns it. */
+export const FIX = {
+  fixable: true,
+  edits: [
+    {
+      startLine: 9,
+      endLine: 9,
+      original: '    await charge(payment.amount);',
+      replacement: "    if (payment.status !== 'PENDING') throw new Error('Already processed');\n    await charge(payment.amount);",
+    },
+  ],
+  explanation: 'Checks the status again before the charge.',
+};

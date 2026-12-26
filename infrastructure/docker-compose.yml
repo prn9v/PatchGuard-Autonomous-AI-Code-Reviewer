@@ -1,6 +1,7 @@
 # Local development. Copy .env.example to .env first, then:
 #   docker compose up --build            everything
 #   docker compose up -d postgres redis  only the databases
+#   docker compose up -d --build sandbox the sandbox, for an API that runs outside Docker
 name: patchguard
 
 services:
@@ -69,6 +70,12 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-}
       GEMINI_REQUESTS_PER_MINUTE: ${GEMINI_REQUESTS_PER_MINUTE:-0}
+      # Without a token the API works, but tests nothing.
+      SANDBOX_URL: ${SANDBOX_TOKEN:+http://sandbox:4100}
+      SANDBOX_TOKEN: ${SANDBOX_TOKEN:-}
+      APPROVAL_TIMEOUT_HOURS: ${APPROVAL_TIMEOUT_HOURS:-168}
+      PUBLISH_MIN_CONFIDENCE: ${PUBLISH_MIN_CONFIDENCE:-0.5}
+    networks: [default, sandbox-control]
     ports:
       - "127.0.0.1:4000:4000"
     depends_on:
@@ -99,6 +106,82 @@ services:
       timeout: 5s
       retries: 6
       start_period: 10s
+
+  # Runs pull request code in containers of its own. See docs/sandbox.md.
+  # The Docker socket gives control over this machine. Only this service has it: it runs no
+  # pull request code itself, shares no network with the databases, and has no other secret.
+  sandbox:
+    build: ../sandbox
+    restart: unless-stopped
+    environment:
+      SANDBOX_HOST: 0.0.0.0
+      SANDBOX_TOKEN: ${SANDBOX_TOKEN:-}
+      SANDBOX_DEPENDENCY_POLICY: ${SANDBOX_DEPENDENCY_POLICY:-registry}
+      SANDBOX_EGRESS_NETWORK: patchguard-sandbox-egress
+      SANDBOX_EGRESS_PROXY_URL: http://sandbox-egress:4101
+      SANDBOX_CONCURRENT_RUNS: ${SANDBOX_CONCURRENT_RUNS:-2}
+      SANDBOX_CPUS: ${SANDBOX_CPUS:-2}
+      SANDBOX_MEMORY_MB: ${SANDBOX_MEMORY_MB:-2048}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [sandbox-control]
+    ports:
+      - "127.0.0.1:${SANDBOX_PORT:-4100}:4100"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      sandbox-egress:
+        condition: service_started
+      sandbox-node:
+        condition: service_completed_successfully
+      sandbox-python:
+        condition: service_completed_successfully
+      sandbox-java:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4100/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  # The only way out for dependency installation: HTTPS to package registries, nothing else.
+  sandbox-egress:
+    build: ../sandbox
+    restart: unless-stopped
+    command: ["node", "dist/egress/main.js"]
+    user: node
+    networks: [sandbox-egress, sandbox-internet]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # These three only build the images that pull request code runs in, and exit.
+  sandbox-node:
+    <<: &sandbox-image
+      entrypoint: ["true"]
+      network_mode: none
+    image: patchguard/sandbox-node:1
+    build: ../sandbox/images/node
+  sandbox-python:
+    <<: *sandbox-image
+    image: patchguard/sandbox-python:1
+    build: ../sandbox/images/python
+  sandbox-java:
+    <<: *sandbox-image
+    image: patchguard/sandbox-java:1
+    build: ../sandbox/images/java
+
+networks:
+  sandbox-control:
+  sandbox-internet:
+  sandbox-egress:
+    name: patchguard-sandbox-egress
+    internal: true
+    driver_opts:
+      # Without an address of the host in this network, its services cannot be reached from it.
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
 
 volumes:
   postgres-data:

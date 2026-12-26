@@ -35,6 +35,19 @@ export interface InvestigationLimits {
   maxTokensPerReview: number;
 }
 
+export interface SandboxConfig {
+  /** Undefined turns verification off. */
+  url?: string;
+  token?: string;
+  timeoutMs: number;
+  maxArchiveBytes: number;
+}
+
+export interface PublishingConfig {
+  approvalTimeoutMs: number;
+  minConfidence: number;
+}
+
 export interface AppConfig {
   nodeEnv: NodeEnv;
   port: number;
@@ -47,6 +60,8 @@ export interface AppConfig {
   github: GithubConfig;
   gemini: GeminiConfig;
   investigation: InvestigationLimits;
+  sandbox: SandboxConfig;
+  publishing: PublishingConfig;
 }
 
 export function decodePrivateKey(value: string | undefined): string | undefined {
@@ -96,6 +111,16 @@ export function toAppConfig(env: EnvironmentVariables): AppConfig {
       maxFileBytes: env.AI_MAX_FILE_BYTES,
       maxContextTokens: env.AI_MAX_CONTEXT_TOKENS,
       maxTokensPerReview: env.AI_MAX_TOKENS_PER_REVIEW,
+    },
+    sandbox: {
+      url: env.SANDBOX_URL && withoutTrailingSlash(env.SANDBOX_URL),
+      token: env.SANDBOX_TOKEN,
+      timeoutMs: env.SANDBOX_TIMEOUT_SECONDS * 1_000,
+      maxArchiveBytes: env.SANDBOX_MAX_ARCHIVE_MB * 1024 * 1024,
+    },
+    publishing: {
+      approvalTimeoutMs: env.APPROVAL_TIMEOUT_HOURS * 3_600_000,
+      minConfidence: env.PUBLISH_MIN_CONFIDENCE,
     },
   };
 }

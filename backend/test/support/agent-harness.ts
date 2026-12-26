@@ -37,6 +37,11 @@ export const emptyState = (overrides: Partial<PatchGuardState> = {}): PatchGuard
   investigationHistory: [],
   tokenUsage: { inputTokens: 0, outputTokens: 0, requests: 0 },
   iterationCount: 0,
+  roundBase: { iterations: 0, tokens: 0 },
+  verifications: [],
+  approvalRequestId: null,
+  decision: null,
+  outcome: null,
   finalSummary: '',
   workflowStatus: 'PLANNING',
   ...overrides,
@@ -76,6 +81,8 @@ export function contextWith(answers: unknown[], overrides: Partial<AgentContext>
   }
   const context: AgentContext = {
     pullRequest: { title: 'Simplify payment', description: 'Cleanup', files: STORED_FILES },
+    ref: { installationId: 1n, fullName: 'acme/api', number: 7 },
+    record: () => Promise.resolve(),
     reader: readerFor(FILES, STORED_FILES.map(({ filename }) => filename)).reader,
     gemini: { generate: generate as never },
     limits: LIMITS,

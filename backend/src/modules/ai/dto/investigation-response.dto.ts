@@ -2,7 +2,6 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   AgentExecutionLog,
   AgentExecutionStatus,
-  Finding,
   FindingCategory,
   FindingSeverity,
   FindingStatus,
@@ -10,8 +9,10 @@ import {
   InvestigationPriority,
   InvestigationTask,
   InvestigationTaskStatus,
+  Prisma,
   ReviewRunStatus,
   RiskCategory,
+  VerificationResultStatus,
   VerificationStatus,
 } from '@prisma/client';
 import type { ReviewProgress } from '../graph/progress';
@@ -23,6 +24,17 @@ export class EvidenceDto {
   @ApiProperty() endLine!: number;
   @ApiProperty() quote!: string;
   @ApiProperty({ enum: ['HEAD', 'REMOVED'] }) source!: 'HEAD' | 'REMOVED';
+}
+
+export const findingInclude = {
+  verifications: { where: { kind: 'FINDING' }, orderBy: { createdAt: 'desc' }, take: 1 },
+} satisfies Prisma.FindingInclude;
+type FindingRecord = Prisma.FindingGetPayload<{ include: typeof findingInclude }>;
+
+export class FindingVerificationDto {
+  @ApiProperty({ enum: VerificationResultStatus }) status!: VerificationResultStatus;
+  @ApiProperty() explanation!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'The test or rule behind the status' }) source!: string | null;
 }
 
 export class FindingResponseDto {
@@ -43,10 +55,18 @@ export class FindingResponseDto {
   @ApiProperty({ enum: FindingStatus }) status!: FindingStatus;
   @ApiProperty({ type: String, nullable: true }) rejectionReason!: string | null;
   @ApiProperty({ type: String, nullable: true }) criticNotes!: string | null;
+  @ApiProperty({ type: Date, nullable: true, description: 'When a person last changed the text' }) editedAt!: Date | null;
+  @ApiProperty({ type: FindingVerificationDto, nullable: true, description: 'What running the code showed' })
+  verification!: FindingVerificationDto | null;
   @ApiProperty() createdAt!: Date;
 
-  static from({ reviewRunId: _run, taskId: _task, evidence, ...finding }: Finding): FindingResponseDto {
-    return { ...finding, evidence: evidence as unknown as EvidenceItem[] };
+  static from({ reviewRunId: _run, taskId: _task, evidence, verifications, ...finding }: FindingRecord): FindingResponseDto {
+    const [latest] = verifications;
+    return {
+      ...finding,
+      evidence: evidence as unknown as EvidenceItem[],
+      verification: latest ? { status: latest.status, explanation: latest.output ?? '', source: latest.testName || null } : null,
+    };
   }
 }
 

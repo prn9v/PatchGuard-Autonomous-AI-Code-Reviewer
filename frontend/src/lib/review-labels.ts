@@ -1,5 +1,18 @@
 import type { BadgeVariant } from "@/components/ui/badge";
-import type { FindingCategory, InvestigationTask, Priority, RiskCategory, Severity, VerificationStatus } from "@/types/api";
+import type {
+  ApprovalStatus,
+  FindingCategory,
+  InvestigationTask,
+  Priority,
+  PublishedReview,
+  RiskCategory,
+  SandboxVerdict,
+  Severity,
+  SuggestedPatch,
+  VerificationRun,
+  VerificationStatus,
+  VerificationStep,
+} from "@/types/api";
 
 interface Label {
   label: string;
@@ -23,6 +36,53 @@ export const VERIFICATION: Record<VerificationStatus, Label & { hint: string }> 
   CONFIRMED: { label: "Confirmed", variant: "success", hint: "A static code check supports this finding." },
   POTENTIAL: { label: "Potential", variant: "neutral", hint: "Backed by quoted code, but not proven." },
   INSUFFICIENT_EVIDENCE: { label: "Not enough evidence", variant: "neutral", hint: "It could not be decided." },
+};
+
+export const VERDICT: Record<SandboxVerdict, Label> = {
+  VERIFIED: { label: "Verified by a test", variant: "success" },
+  PARTIALLY_VERIFIED: { label: "Partially verified", variant: "info" },
+  NOT_REPRODUCED: { label: "Not reproduced", variant: "neutral" },
+  INCONCLUSIVE: { label: "Inconclusive", variant: "neutral" },
+  EXECUTION_FAILED: { label: "Could not be tested", variant: "warning" },
+};
+
+export const VERIFICATION_RUN: Record<VerificationRun["status"], Label> = {
+  RUNNING: { label: "Running", variant: "info" },
+  COMPLETED: { label: "Completed", variant: "success" },
+  SKIPPED: { label: "Nothing was run", variant: "neutral" },
+  EXECUTION_FAILED: { label: "Could not run", variant: "warning" },
+};
+
+export const STEP_OUTCOME: Record<VerificationStep["outcome"], Label> = {
+  PASSED: { label: "Passed", variant: "success" },
+  FAILED: { label: "Failed", variant: "destructive" },
+  ERROR: { label: "Could not run", variant: "warning" },
+  TIMEOUT: { label: "Took too long", variant: "warning" },
+  OUT_OF_MEMORY: { label: "Out of memory", variant: "warning" },
+};
+
+export const APPROVAL: Record<ApprovalStatus, Label> = {
+  PENDING: { label: "Waiting", variant: "warning" },
+  APPROVED: { label: "Approved", variant: "success" },
+  REJECTED: { label: "Rejected", variant: "destructive" },
+  EDITED: { label: "Findings changed", variant: "info" },
+  PATCHES_REQUESTED: { label: "Fixes requested", variant: "info" },
+  REINVESTIGATION_REQUESTED: { label: "Investigated again", variant: "info" },
+  EXPIRED: { label: "Expired", variant: "neutral" },
+  CANCELLED: { label: "Withdrawn", variant: "neutral" },
+};
+
+export const PATCH_STATUS: Record<SuggestedPatch["status"], Label> = {
+  PROPOSED: { label: "Waiting for a decision", variant: "warning" },
+  APPROVED: { label: "Approved", variant: "success" },
+  REJECTED: { label: "Rejected", variant: "neutral" },
+  INVALID: { label: "Refused by checks", variant: "neutral" },
+};
+
+export const PUBLICATION: Record<PublishedReview["reviewStatus"], Label> = {
+  PUBLISHING: { label: "Being published", variant: "info" },
+  PUBLISHED: { label: "Published", variant: "success" },
+  FAILED: { label: "Not published", variant: "destructive" },
 };
 
 export const TASK_STATUS: Record<InvestigationTask["status"], Label> = {
@@ -73,6 +133,8 @@ const REJECTION: Record<string, string> = {
   FALSE_POSITIVE: "False alarm",
   DUPLICATE: "Duplicate",
   INSUFFICIENT_EVIDENCE: "Not enough evidence",
+  SUPERSEDED: "Investigated again",
+  EXCLUDED_BY_PERSON: "Left out by a person",
 };
 
 export const rejectionLabel = (reason: string | null): string => REJECTION[reason ?? ""] ?? "Rejected";

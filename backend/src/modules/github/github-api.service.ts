@@ -4,11 +4,15 @@ import { GithubHttpService } from './github-http.service';
 import type {
   GithubCommitResponse,
   GithubInstallationResponse,
+  GithubPermission,
   GithubPullRequestFileResponse,
   GithubPullRequestResponse,
   GithubPullRequestSummary,
   GithubRepositoryResponse,
+  GithubReviewRequest,
+  GithubReviewResponse,
   GithubTreeResponse,
+  GithubUserResponse,
 } from './github.types';
 
 export interface PullRequestRef {
@@ -20,7 +24,9 @@ export interface PullRequestRef {
 
 export type RepositoryRef = Omit<PullRequestRef, 'number'>;
 
-/** Everything PatchGuard reads from GitHub as an installed app. */
+const ARCHIVE_TIMEOUT_MS = 120_000;
+
+/** Everything PatchGuard does on GitHub as an installed app. Creating a review is the only change it makes. */
 @Injectable()
 export class GithubApiService {
   constructor(
@@ -108,6 +114,41 @@ export class GithubApiService {
       ...(await this.options(ref)),
       accept: 'application/vnd.github.diff',
     });
+  }
+
+  /** The repository at one commit, as a gzipped tar archive. */
+  async getArchive(ref: RepositoryRef, commitSha: string, maxBytes: number, signal: AbortSignal): Promise<Buffer> {
+    const options = { ...(await this.options(ref)), timeoutMs: ARCHIVE_TIMEOUT_MS, signal };
+    return this.http.bytes(`/repos/${ref.fullName}/tarball/${commitSha}`, options, maxBytes);
+  }
+
+  /** The commit where two lines of history parted. */
+  async getMergeBase(ref: RepositoryRef, base: string, head: string): Promise<string> {
+    const comparison = await this.http.json<{ merge_base_commit: { sha: string } }>(
+      `/repos/${ref.fullName}/compare/${base}...${head}?per_page=1`,
+      await this.options(ref),
+    );
+    return comparison.merge_base_commit.sha;
+  }
+
+  async listReviews(ref: PullRequestRef): Promise<GithubReviewResponse[]> {
+    return this.http.paginate(`${pullPath(ref)}/reviews`, await this.options(ref), (page: GithubReviewResponse[]) => page);
+  }
+
+  /** Not safe to repeat: GitHub creates another review each time. */
+  async createReview(ref: PullRequestRef, body: GithubReviewRequest): Promise<GithubReviewResponse> {
+    return this.http.json(`${pullPath(ref)}/reviews`, { ...(await this.options(ref)), method: 'POST', body });
+  }
+
+  /** What a GitHub account may do in a repository, by its permanent id. */
+  async getPermission(ref: RepositoryRef, githubUserId: bigint): Promise<GithubPermission> {
+    const options = await this.options(ref);
+    const { login } = await this.http.json<GithubUserResponse>(`/user/${githubUserId}`, options);
+    const { permission } = await this.http.json<{ permission: GithubPermission }>(
+      `/repos/${ref.fullName}/collaborators/${encodeURIComponent(login)}/permission`,
+      options,
+    );
+    return permission;
   }
 
   private async options({ installationId }: RepositoryRef): Promise<{ token: string }> {

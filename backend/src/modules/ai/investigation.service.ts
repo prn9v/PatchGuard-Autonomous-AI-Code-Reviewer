@@ -1,3 +1,4 @@
+import { Command, isInterrupted } from '@langchain/langgraph';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { AppConfig } from '../../config/configuration';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -10,8 +11,9 @@ import { CheckpointService } from './checkpoint/checkpoint.service';
 import { GeminiError } from './gemini/gemini.error';
 import { GeminiService } from './gemini/gemini.service';
 import { TokenMeter } from './gemini/token-meter';
-import { InvestigationGraph } from './graph/investigation.graph';
+import { type ApprovalAnswer, InvestigationGraph } from './graph/investigation.graph';
 import { toProgress } from './graph/progress';
+import type { Step } from './graph/routing';
 import { summarize } from './graph/summary';
 import { PermanentReviewError, ReviewStoppedError } from './review.errors';
 import { type ReviewLease, ReviewStore } from './review-store.service';
@@ -27,10 +29,11 @@ interface LoadedReview {
   headCommitSha: string;
   installationId: bigint;
   fullName: string;
+  number: number;
   pullRequest: PullRequestContext;
 }
 
-/** Runs one investigation from claim to result, or from its last checkpoint on. */
+/** Runs one review from claim to result, to the next question for a person, or from its last checkpoint on. */
 @Injectable()
 export class InvestigationService {
   private readonly logger = new Logger(InvestigationService.name);
@@ -74,43 +77,51 @@ export class InvestigationService {
 
   private async investigate(lease: ReviewLease, signal: AbortSignal): Promise<void> {
     const review = await this.load(lease);
-    const { maxIterations, maxTasks } = this.config.investigation;
+    const limits = this.config.investigation;
+    const { maxIterations, maxTasks } = limits;
+    const ref = { installationId: review.installationId, fullName: review.fullName, number: review.number };
     let reader: RepositoryReader | undefined;
 
     const contextFor = (state: PatchGuardState, meter: TokenMeter): AgentContext => {
       reader ??= new RepositoryReader(
         this.github,
-        { installationId: review.installationId, fullName: review.fullName },
+        ref,
         review.headCommitSha,
-        this.config.investigation,
+        limits,
         new Set(review.pullRequest.files.map(({ filename }) => filename)),
         state.exploredFiles.map(({ filePath }) => filePath),
       );
       return {
         pullRequest: review.pullRequest,
+        ref,
         reader,
         gemini: this.gemini,
-        limits: this.config.investigation,
+        limits,
         meter,
         signal,
+        record: (work) => this.store.record(lease, work),
       };
     };
 
-    const graph = this.graph.compile(
-      (agent, state) => this.runAgent(lease, agent, state, contextFor, signal),
-      (state) => this.finalize(lease, state),
+    const graph = this.graph.compile({
+      run: (agent, state) => this.runAgent(lease, agent, state, contextFor, signal),
+      requestApproval: async () => ({
+        approvalRequestId: await this.store.requestApproval(lease, this.config.publishing.approvalTimeoutMs),
+        workflowStatus: 'AWAITING_APPROVAL',
+      }),
+      finalize: (state) => this.finalize(lease, state),
       maxIterations,
-      await this.checkpoints.saver(),
-    );
+      checkpointer: await this.checkpoints.saver(),
+    });
     const options = {
       configurable: { thread_id: lease.threadId },
       signal,
       // The checkpoint is stored before the next step starts.
       durability: 'sync' as const,
       // Every round has four kinds of steps, and the generator may repeat for each task.
-      recursionLimit: 10 + maxIterations * (4 + maxTasks),
+      recursionLimit: 20 + maxIterations * (4 + maxTasks),
     };
-    const { next } = await graph.getState(options);
+    const { next, tasks } = await graph.getState(options);
     const initial: PatchGuardUpdate = {
       reviewId: lease.reviewId,
       repositoryId: review.repositoryId,
@@ -119,7 +130,26 @@ export class InvestigationService {
       headCommitSha: review.headCommitSha,
     };
     // Null continues with the step that was interrupted.
-    await graph.invoke(next.length > 0 ? null : initial, options);
+    let input: PatchGuardUpdate | Command<ApprovalAnswer, PatchGuardUpdate, Step> | null = next.length > 0 ? null : initial;
+    if (tasks.some(({ interrupts }) => interrupts.length > 0)) {
+      const answer = await this.store.answer(lease.reviewId);
+      if (!answer?.decision) {
+        // Someone cancelled the review while it waited, or it stopped just before the pause was stored. It asks again.
+        await this.store.requestApproval(lease, this.config.publishing.approvalTimeoutMs);
+        return this.pause(lease, (await graph.getState(options)).values as PatchGuardState);
+      }
+      input = new Command({ resume: { approvalRequestId: answer.id, decision: answer.decision } });
+    }
+    const result = await graph.invoke(input, options);
+    if (isInterrupted(result)) await this.pause(lease, result);
+  }
+
+  private async pause(lease: ReviewLease, state: PatchGuardState): Promise<void> {
+    await this.store.pause(lease, {
+      summary: summarize(state),
+      totalFindings: state.verifiedFindings.length,
+      progress: toProgress({ ...state, workflowStatus: 'AWAITING_APPROVAL' }),
+    });
   }
 
   private async runAgent(
@@ -177,7 +207,11 @@ export class InvestigationService {
 
   private async finalize(lease: ReviewLease, state: PatchGuardState): Promise<PatchGuardUpdate> {
     const update = { finalSummary: summarize(state), workflowStatus: 'COMPLETED' as const };
-    await this.store.complete(lease, update.finalSummary, state.verifiedFindings.length, toProgress({ ...state, ...update }));
+    await this.store.complete(lease, {
+      summary: update.finalSummary,
+      totalFindings: state.verifiedFindings.length,
+      progress: toProgress({ ...state, ...update }),
+    });
     return update;
   }
 
@@ -202,6 +236,7 @@ export class InvestigationService {
       headCommitSha: run.commitSha,
       installationId: repository.installationId,
       fullName: repository.fullName,
+      number: pullRequest.prNumber,
       pullRequest: { title: pullRequest.title, description: pullRequest.description, files: pullRequest.files },
     };
   }

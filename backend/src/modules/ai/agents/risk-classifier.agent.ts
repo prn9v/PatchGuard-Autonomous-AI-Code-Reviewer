@@ -89,7 +89,7 @@ async function buildPrompt(state: PatchGuardState, tasks: InvestigationTaskState
   return builder.build();
 }
 
-/** A task with a defect signal from a static rule cannot be dismissed by the model. */
+/** The model cannot dismiss a task with a defect signal from a static rule, or one that a person asked for. */
 export function applyAssessments(
   tasks: InvestigationTaskState[],
   { assessments }: ClassifierOutput,
@@ -100,7 +100,7 @@ export function applyAssessments(
     if (!assessment) return task;
     const { decision, riskCategory, priority } = assessment;
     const backed = signals.some(({ supports, filePath, message }) => supports.length > 0 && filePath === task.filePath && message === task.hypothesis);
-    if (backed) return task;
+    if (backed || task.requested) return task;
     return { ...task, riskCategory, priority, status: decision === 'DISMISS' ? 'DISMISSED' : task.status };
   });
 }

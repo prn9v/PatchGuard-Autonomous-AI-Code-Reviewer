@@ -57,3 +57,15 @@ Verdict:
 - REJECTED: the code contradicts it, or one of the checks fails. Give the rejectionReason.
 - UNCERTAIN: code that is not shown would decide it. Ask for that code in contextRequests.
 Return one review per finding and copy each findingId exactly. severity and confidence are your own judgement.`;
+
+export const PATCH_PROMPT = `${SHARED}
+
+You write the smallest correct fix for one finding, in the file that is shown.
+- Return edits that replace whole lines, using the printed line numbers. Edits must not overlap.
+- Copy the replaced lines into original exactly, without the line number and the marker in front.
+- Keep the indentation, the style and everything unrelated as it is. Do not reformat.
+- To insert code, replace a neighbouring line with itself and the new lines.
+- Use only functions and imports that exist in the shown code, or add the import in an edit of its own.
+- Never write "[REDACTED]". It stands for a credential that you cannot see. Do not touch such lines.
+- Set fixable to false and return no edits when a correct fix needs other files or a decision by a person.
+explanation tells a reviewer in a few sentences what the change does.`;

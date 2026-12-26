@@ -23,6 +23,7 @@ import { ReviewResponseDto } from '../reviews/dto/review-response.dto';
 import { AiService } from './ai.service';
 import { ListFindingsDto, StartReviewDto } from './dto/investigation-query.dto';
 import { AgentLogDto, FindingResponseDto, InvestigationResponseDto } from './dto/investigation-response.dto';
+import { VerificationRunDto } from './dto/verification-response.dto';
 import { ReviewAccessGuard } from './review-access.guard';
 import { ReviewStreamService, type StreamMessage } from './review-stream.service';
 
@@ -75,6 +76,16 @@ export class AiController {
     @Param('reviewId', ParseUUIDPipe) reviewId: string,
   ): Promise<InvestigationResponseDto> {
     return this.ai.investigation(user, reviewId);
+  }
+
+  @Get(':reviewId/verification')
+  @ApiOperation({ summary: 'What the sandbox executed: tests, static analysis, logs, and a verdict for each finding' })
+  @ApiDataResponse(VerificationRunDto)
+  verification(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('reviewId', ParseUUIDPipe) reviewId: string,
+  ): Promise<VerificationRunDto[]> {
+    return this.ai.verification(user, reviewId);
   }
 
   @Get(':reviewId/logs')

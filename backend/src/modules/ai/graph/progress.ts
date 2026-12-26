@@ -15,7 +15,8 @@ export interface ReviewProgress {
 export function toProgress(state: PatchGuardState): Prisma.InputJsonObject {
   const progress: ReviewProgress = {
     stage: state.workflowStatus,
-    iteration: state.iterationCount,
+    // Each investigation that a person asks for counts from one again.
+    iteration: state.iterationCount - state.roundBase.iterations,
     changedFiles: state.changedFiles.map(({ filePath, previousPath, status, language, additions, deletions, routes, skipReason }) => ({
       filePath,
       previousPath,

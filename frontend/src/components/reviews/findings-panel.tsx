@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { oneOf, useListParams } from "@/hooks/use-list-params";
 import { usePageSize } from "@/hooks/use-page-size";
 import { isActive, useFindings } from "@/hooks/use-reviews";
-import { CATEGORY, rejectionLabel, SEVERITY, VERIFICATION } from "@/lib/review-labels";
+import { CATEGORY, rejectionLabel, SEVERITY, VERDICT, VERIFICATION } from "@/lib/review-labels";
 import { type Evidence, type Finding, FINDING_CATEGORIES, type ReviewStatus, SEVERITIES } from "@/types/api";
 
 const SEVERITY_OPTIONS = SEVERITIES.map((value) => ({ value, label: SEVERITY[value].label }));
@@ -92,7 +92,7 @@ function NoFindings({ reviewStatus, status }: { reviewStatus: ReviewStatus; stat
       </EmptyState>
     );
   }
-  if (reviewStatus === "COMPLETED") {
+  if (reviewStatus === "COMPLETED" || reviewStatus === "AWAITING_APPROVAL") {
     return (
       <EmptyState icon={ShieldCheckIcon} title="No defects found">
         Every possible problem was checked, and none had enough evidence.
@@ -108,7 +108,7 @@ function NoFindings({ reviewStatus, status }: { reviewStatus: ReviewStatus; stat
   );
 }
 
-function FindingItem({ finding }: { finding: Finding }) {
+export function FindingItem({ finding, children }: { finding: Finding; children?: ReactNode }) {
   const verification = VERIFICATION[finding.verificationStatus];
   const rejected = finding.status === "REJECTED";
   return (
@@ -122,6 +122,12 @@ function FindingItem({ finding }: { finding: Finding }) {
               {verification.label}
             </Badge>
           )}
+          {!rejected && finding.verification && (
+            <Badge variant={VERDICT[finding.verification.status].variant}>
+              {VERDICT[finding.verification.status].label}
+            </Badge>
+          )}
+          {finding.editedAt && <Badge variant="info">Edited</Badge>}
           <span className="ml-auto text-xs text-muted-foreground tabular-nums">
             {Math.round(finding.confidence * 100)}% confidence
           </span>
@@ -159,6 +165,12 @@ function FindingItem({ finding }: { finding: Finding }) {
           <Text>{finding.criticNotes}</Text>
         </Section>
       )}
+      {!rejected && finding.verification && (
+        <Section title="Sandbox">
+          <Text>{finding.verification.explanation}</Text>
+        </Section>
+      )}
+      {children}
     </article>
   );
 }

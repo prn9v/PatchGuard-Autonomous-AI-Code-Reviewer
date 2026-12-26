@@ -1,0 +1,2 @@
+# These files run inside Linux images, also when they are checked out on Windows.
+images/** text eol=lf

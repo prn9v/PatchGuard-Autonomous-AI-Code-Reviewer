@@ -6,6 +6,7 @@ describe('ReviewsService.reconcile', () => {
   const tx = {
     reviewRun: { updateMany: jest.fn(), upsert: jest.fn(), update: jest.fn() },
     pullRequest: { update: jest.fn() },
+    approvalRequest: { updateMany: jest.fn() },
   };
   const reconcile = (pullRequest: Partial<PullRequest>) =>
     new ReviewsService({} as PrismaService).reconcile(

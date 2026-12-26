@@ -8,7 +8,8 @@ The engine reviews the head commit of every open pull request with LangGraph.js,
 2. The run is added to the BullMQ queue `ai-reviews`. Nothing is investigated inside an HTTP request.
 3. The worker claims the run, loads its LangGraph checkpoint if there is one, and runs the graph.
 4. Each agent stores its results, log and events in one transaction, and Redis tells the live streams to read them.
-5. The run ends as `COMPLETED`, `FAILED` or `CANCELLED`.
+5. If there are findings, the run waits as `AWAITING_APPROVAL` until a person decides.
+6. The run ends as `COMPLETED`, `FAILED` or `CANCELLED`.
 
 ## Graph
 
@@ -24,9 +25,15 @@ flowchart LR
   generator -->|tasks left| generator
   generator -->|done| critic
   critic -->|more code needed, rounds left| explorer
-  critic -->|decided| finalize
+  critic -->|findings| verifier[Sandboxed Verifier]
+  critic -->|no findings| finalize
+  verifier --> approval{{Approval by a person}}
+  approval --> publisher[Review Publisher]
+  publisher --> finalize
   finalize --> finish([end])
 ```
+
+The steps after the critic are in [sandbox.md](sandbox.md) and [approval-and-publishing.md](approval-and-publishing.md), which also shows the ways back into the graph.
 
 A review has at most `AI_MAX_ITERATIONS` rounds. A finding that is still undecided in the last round is rejected for insufficient evidence.
 
@@ -109,11 +116,10 @@ LangGraph checkpoints are separate, in the PostgreSQL schema `langgraph`. The ba
 
 `GET /api/reviews/:reviewId/stream` sends server-sent events. The event id is the number in `InvestigationHistory`, so a browser that reconnects with `Last-Event-ID` gets what it missed.
 
-Events: `review_started`, `review_resumed`, `diff_analysis_started`, `code_exploration_started`, `risk_detected`, `agent_completed`, `finding_generated`, `finding_accepted`, `finding_rejected`, `iteration_started`, `investigation_completed`, `review_failed`, `review_cancelled`. In addition, `heartbeat` keeps the connection open, and `stream_end` says that the review is over.
+Events: `review_started`, `review_resumed`, `diff_analysis_started`, `code_exploration_started`, `risk_detected`, `agent_completed`, `finding_generated`, `finding_accepted`, `finding_rejected`, `iteration_started`, `verification_started`, `verification_completed`, `approval_requested`, `approval_decided`, `patches_generated`, `patch_decided`, `review_published`, `investigation_completed`, `review_failed`, `review_cancelled`. In addition, `heartbeat` keeps the connection open, and `stream_end` says that the review is over.
 
 ## Limits
 
 - Tree-sitter covers TypeScript, JavaScript, Python and Java. Other languages are reviewed from the diff alone.
 - Imports are resolved by path. Dependency injection and dynamic calls are found only by name, so some callers can be missed.
 - Callers in unchanged files are found with GitHub code search, which covers only the default branch and has a low rate limit.
-- Nothing is executed. Running tests in Docker and publishing reviews to GitHub belong to later phases.

@@ -41,24 +41,24 @@ export function ReviewActions({ review }: { review: Review }) {
       </div>
     );
   }
-  if (review.status === "COMPLETED") {
+  if (review.status === "COMPLETED" || review.status === "AWAITING_APPROVAL") {
     return (
       <>
         <Button variant="outline" size="sm" disabled={start.isPending} onClick={() => setConfirming(true)}>
           Review again
         </Button>
         <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
-          <AlertDialogTitle>Review this commit again?</AlertDialogTitle>
+          <AlertDialogContent>
+            <AlertDialogTitle>Review this commit again?</AlertDialogTitle>
             <AlertDialogDescription>
-              The findings and the history of this review are deleted, and the new investigation uses Gemini tokens again.
+              The findings of this review are deleted, and the new investigation uses Gemini tokens again.
             </AlertDialogDescription>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep results</AlertDialogCancel>
-            <AlertDialogAction onClick={() => begin(true)}>Review again</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep results</AlertDialogCancel>
+              <AlertDialogAction onClick={() => begin(true)}>Review again</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </>
     );
   }
