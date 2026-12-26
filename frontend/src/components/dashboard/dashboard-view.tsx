@@ -10,7 +10,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { useDashboardStats } from "@/hooks/use-dashboard-stats";
 
 export function DashboardView() {
-  const { repositories, pullRequests, completed, pending } = useDashboardStats();
+  const { repositories, pullRequests, completed, pending, awaitingApproval } = useDashboardStats();
   return (
     <div className="grid grid-cols-1 gap-6">
       <PageHeader title="Dashboard" />
@@ -29,11 +29,16 @@ export function DashboardView() {
           </CardHeader>
         </Card>
       )}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <StatCard label="Repositories" href="/repositories" query={repositories} />
         <StatCard label="Pull requests" href="/pull-requests" query={pullRequests} />
         <StatCard label="Reviews completed" href="/pull-requests?review=COMPLETED" query={completed} />
         <StatCard label="Reviews pending" href="/pull-requests?review=PENDING" query={pending} />
+        <StatCard
+          label="Awaiting approval"
+          href="/pull-requests?review=AWAITING_APPROVAL"
+          query={awaitingApproval}
+        />
       </div>
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <LatestPullRequests />

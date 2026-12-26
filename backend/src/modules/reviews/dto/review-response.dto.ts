@@ -21,6 +21,7 @@ export class ReviewSummaryDto {
   @ApiProperty() commitSha!: string;
   @ApiProperty() totalFindings!: number;
   @ApiProperty({ type: String, nullable: true }) summary!: string | null;
+  @ApiProperty({ type: String, nullable: true }) failureReason!: string | null;
   @ApiProperty({ type: Date, nullable: true }) startedAt!: Date | null;
   @ApiProperty({ type: Date, nullable: true }) completedAt!: Date | null;
   @ApiProperty() createdAt!: Date;
@@ -32,6 +33,7 @@ export class ReviewSummaryDto {
       commitSha: run.commitSha,
       totalFindings: run.totalFindings,
       summary: run.summary,
+      failureReason: run.failureReason,
       startedAt: run.startedAt,
       completedAt: run.completedAt,
       createdAt: run.createdAt,

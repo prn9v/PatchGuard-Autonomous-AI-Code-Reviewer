@@ -6,8 +6,12 @@ import type {
   GithubInstallationResponse,
   GithubPullRequestFileResponse,
   GithubPullRequestResponse,
+  GithubPermission,
   GithubRepositoryResponse,
+  GithubReviewRequest,
+  GithubReviewResponse,
 } from '../../src/modules/github/github.types';
+import { parsePatch } from '../../src/modules/ai/tools/diff-parser';
 
 interface FakePullRequest {
   pull: GithubPullRequestResponse;
@@ -22,6 +26,16 @@ export class FakeGithub {
   pulls = new Map<string, FakePullRequest>();
   /** OAuth code -> person, with the repositories that person can read. */
   people = new Map<string, { id: number; login: string; repositoryIds: number[] }>();
+  /** `owner/name` -> path -> text, the same for every commit. */
+  contents = new Map<string, Record<string, string>>();
+  /** `owner/name#number` -> reviews that PatchGuard created. */
+  reviews = new Map<string, (GithubReviewResponse & { request: GithubReviewRequest })[]>();
+  /** Whether source archives can be downloaded. */
+  archives = true;
+  /** Login -> permission in every repository. */
+  permissions = new Map<string, GithubPermission>();
+  /** What happens to the next requests that create a review. `lost` creates it and then drops the connection. */
+  reviewFaults: ('lost' | { status: number; headers?: Record<string, string> })[] = [];
   requests: string[] = [];
   /** Answer the next N requests with 502. */
   failures = 0;
@@ -47,6 +61,11 @@ export class FakeGithub {
     this.repositories.clear();
     this.pulls.clear();
     this.people.clear();
+    this.contents.clear();
+    this.reviews.clear();
+    this.permissions.clear();
+    this.reviewFaults = [];
+    this.archives = true;
     this.requests = [];
     this.failures = 0;
   }
@@ -65,9 +84,33 @@ export class FakeGithub {
     }
 
     const token = (request.headers.authorization ?? '').replace('Bearer ', '');
+    const review = /^\/repos\/([^/]+\/[^/]+)\/pulls\/(\d+)\/reviews$/.exec(path);
+    if (review && request.method === 'POST' && token.startsWith('installation:')) {
+      const body = JSON.parse(await readBody(request)) as GithubReviewRequest;
+      const fault = this.reviewFaults.shift();
+      if (fault && fault !== 'lost') return void response.writeHead(fault.status, fault.headers).end('{}');
+      const created = this.addReview(`${review[1]}#${review[2]}`, body);
+      if (fault === 'lost') return void request.socket.destroy();
+      return send(response, 200, created);
+    }
     const body = this.route(path, token, url, request.headers.accept ?? '', response);
     if (typeof body === 'string') response.writeHead(200).end(body);
     else send(response, body === undefined ? 404 : 200, body ?? { message: 'Not Found' });
+  }
+
+  /** Refuses what GitHub refuses: another commit, or lines that are not in the diff. */
+  private addReview(key: string, request: GithubReviewRequest): object {
+    const { files, pull } = this.pulls.get(key)!;
+    const invalid = request.comments.some(({ path, line, start_line }) => {
+      const hunks = parsePatch(path, files.find(({ filename }) => filename === path)?.patch ?? '');
+      return !hunks.some(({ newStart, newLines }) => (start_line ?? line) >= newStart && line < newStart + newLines && (start_line ?? 0) < line);
+    });
+    if (invalid || request.commit_id !== pull.head.sha || request.event !== 'COMMENT') throw new Error('Invalid review');
+    const all = this.reviews.get(key) ?? [];
+    const id = 9_000 + all.length;
+    const created = { id, body: request.body, html_url: `${pull.html_url}#pullrequestreview-${id}`, submitted_at: new Date().toISOString() };
+    this.reviews.set(key, [...all, { ...created, request }]);
+    return created;
   }
 
   private route(path: string, token: string, url: URL, accept: string, response: ServerResponse): unknown {
@@ -95,6 +138,32 @@ export class FakeGithub {
     if (!token.startsWith('installation:')) return undefined;
     if (path === '/installation/repositories') {
       return { repositories: this.repositories.get(Number(token.split(':')[1])) ?? [] };
+    }
+    const account = /^\/user\/(\d+)$/.exec(path);
+    if (account) return [...this.people.values()].find(({ id }) => id === Number(account[1]));
+    const collaborator = /^\/repos\/[^/]+\/[^/]+\/collaborators\/([^/]+)\/permission$/.exec(path);
+    if (collaborator) return { permission: this.permissions.get(collaborator[1]!) ?? 'read' };
+    if (/^\/repos\/[^/]+\/[^/]+\/tarball\/\w+$/.test(path)) return this.archives ? `archive of ${path.split('/').at(-1)}` : undefined;
+    const compared = /^\/repos\/[^/]+\/[^/]+\/compare\/(\w+)\.\.\.\w+$/.exec(path);
+    if (compared) return { merge_base_commit: { sha: compared[1] } };
+    const reviews = /^\/repos\/([^/]+\/[^/]+)\/pulls\/(\d+)\/reviews$/.exec(path);
+    if (reviews) return paginate(this.reviews.get(`${reviews[1]}#${reviews[2]}`) ?? [], url, response);
+    if (path === '/search/code') {
+      const [, term, fullName] = /^"(.+)" repo:(.+)$/.exec(url.searchParams.get('q') ?? '') ?? [];
+      const files = Object.entries(this.contents.get(fullName ?? '') ?? {});
+      return { items: files.filter(([, text]) => text.includes(term ?? '')).map(([file]) => ({ path: file })) };
+    }
+    const source = /^\/repos\/([^/]+\/[^/]+)\/(?:git\/trees\/\w+|contents\/(.+))$/.exec(path);
+    if (source) {
+      const files = this.contents.get(source[1]!) ?? {};
+      if (source[2]) return files[decodeURIComponent(source[2])];
+      const tree = Object.entries(files).map(([file, text]) => ({ path: file, type: 'blob', mode: '100644', size: Buffer.byteLength(text) }));
+      return { tree, truncated: false };
+    }
+    const list = /^\/repos\/([^/]+\/[^/]+)\/pulls$/.exec(path);
+    if (list) {
+      const open = [...this.pulls.values()].filter(({ pull }) => pull.base.repo.full_name === list[1] && pull.state === 'open');
+      return paginate(open.map(({ pull }) => ({ number: pull.number, updated_at: pull.updated_at })), url, response);
     }
     const pullRequest = /^\/repos\/([^/]+\/[^/]+)\/pulls\/(\d+)(\/files|\/commits)?$/.exec(path);
     const found = pullRequest && this.pulls.get(`${pullRequest[1]}#${pullRequest[2]}`);

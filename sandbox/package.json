@@ -1,0 +1,74 @@
+{
+  "name": "patchguard-sandbox",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Runs the tests of untrusted pull requests in locked-down Docker containers",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "start:egress": "node dist/egress/main.js",
+    "start:dev": "tsc -p tsconfig.build.json && node --env-file=.env dist/main.js",
+    "images": "node scripts/build-images.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint src test",
+    "test": "jest --selectProjects unit",
+    "test:docker": "jest --selectProjects docker --runInBand --testTimeout 300000"
+  },
+  "dependencies": {
+    "dockerode": "^5.0.1",
+    "express": "^5.3.0",
+    "fast-xml-parser": "^5.12.2",
+    "smol-toml": "^1.9.1",
+    "tar-stream": "^3.3.0",
+    "zod": "^4.6.7"
+  },
+  "jest": {
+    "projects": [
+      {
+        "displayName": "unit",
+        "rootDir": ".",
+        "transform": {
+          "^.+\\.ts$": [
+            "ts-jest",
+            {
+              "tsconfig": "tsconfig.json"
+            }
+          ]
+        },
+        "testMatch": [
+          "<rootDir>/src/**/*.spec.ts"
+        ]
+      },
+      {
+        "displayName": "docker",
+        "rootDir": ".",
+        "transform": {
+          "^.+\\.ts$": [
+            "ts-jest",
+            {
+              "tsconfig": "tsconfig.json"
+            }
+          ]
+        },
+        "testMatch": [
+          "<rootDir>/test/**/*.docker-spec.ts"
+        ]
+      }
+    ]
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/dockerode": "^4.0.2",
+    "@types/express": "^5.0.6",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22.20.8",
+    "eslint": "^9.39.5",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0"
+  }
+}

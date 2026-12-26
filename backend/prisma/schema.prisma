@@ -18,13 +18,153 @@ enum PullRequestStatus {
 }
 
 enum ReviewRunStatus {
-  /// Waiting for a review engine to pick it up (the engine arrives in Phase 2).
+  /// Waiting for the investigation worker to pick it up.
   PENDING
   RUNNING
+  /// The graph is paused at its checkpoint until a person decides.
+  AWAITING_APPROVAL
   COMPLETED
   FAILED
   /// The commit was superseded or the pull request was closed before review.
   CANCELLED
+}
+
+enum RiskCategory {
+  AUTHENTICATION_AUTHORIZATION
+  PAYMENTS
+  DATABASE
+  PUBLIC_API
+  ASYNC_WORKERS
+  CONCURRENCY
+  ERROR_HANDLING
+  INPUT_VALIDATION
+  CONFIGURATION
+  /// Plain logic changes that touch none of the areas above.
+  BUSINESS_LOGIC
+}
+
+enum InvestigationPriority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum InvestigationTaskStatus {
+  PENDING
+  /// Related code was collected; the investigation itself is still open.
+  EXPLORED
+  COMPLETED
+  /// The risk classifier found nothing worth investigating.
+  DISMISSED
+  /// Not investigated because the token budget ran out.
+  SKIPPED
+}
+
+enum FindingCategory {
+  LOGIC_BUG
+  SECURITY_VULNERABILITY
+  MISSING_AUTHENTICATION
+  MISSING_AUTHORIZATION
+  SQL_INJECTION
+  API_CONTRACT
+  ERROR_HANDLING
+  DATABASE_CONSISTENCY
+  CONCURRENCY
+  RACE_CONDITION
+  PAYMENT_STATE_TRANSITION
+  REGRESSION
+}
+
+enum FindingSeverity {
+  /// Highest first, so that sorting by the column sorts by importance.
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum VerificationStatus {
+  /// A static code check supports the finding, not only the model.
+  CONFIRMED
+  POTENTIAL
+  INSUFFICIENT_EVIDENCE
+}
+
+enum FindingStatus {
+  /// Generated, not yet judged by the critic.
+  CANDIDATE
+  ACCEPTED
+  REJECTED
+}
+
+enum VerificationRunStatus {
+  RUNNING
+  COMPLETED
+  /// Nothing could be run, for example because the sandbox is turned off.
+  SKIPPED
+  EXECUTION_FAILED
+}
+
+enum VerificationTarget {
+  /// The commit under review.
+  HEAD
+  /// The commit it is compared with.
+  BASE
+}
+
+enum VerificationResultKind {
+  /// What the sandbox says about one finding.
+  FINDING
+  TEST
+  /// A problem reported by a linter or type checker.
+  ANALYSIS
+}
+
+enum VerificationResultStatus {
+  /// For findings: what the evidence supports.
+  VERIFIED
+  PARTIALLY_VERIFIED
+  NOT_REPRODUCED
+  INCONCLUSIVE
+  EXECUTION_FAILED
+  /// For tests and static analysis.
+  PASSED
+  FAILED
+  SKIPPED
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  /// Findings were changed. A new request follows with the changed version.
+  EDITED
+  /// Fix patches were requested. A new request follows with the patches.
+  PATCHES_REQUESTED
+  REINVESTIGATION_REQUESTED
+  EXPIRED
+  /// The review was cancelled, restarted or superseded.
+  CANCELLED
+}
+
+enum PublicationStatus {
+  /// Being sent, or interrupted while it was. GitHub is asked before it is sent again.
+  PUBLISHING
+  PUBLISHED
+  FAILED
+}
+
+enum PatchStatus {
+  PROPOSED
+  APPROVED
+  REJECTED
+  /// Gemini's answer did not apply to the reviewed commit.
+  INVALID
+}
+
+enum AgentExecutionStatus {
+  SUCCEEDED
+  FAILED
 }
 
 enum WebhookProcessingStatus {
@@ -55,7 +195,11 @@ model User {
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @db.Timestamptz(3)
 
-  repositoryAccess RepositoryAccess[]
+  repositoryAccess   RepositoryAccess[]
+  requestedApprovals ApprovalRequest[]  @relation("ApprovalRequester")
+  decidedApprovals   ApprovalRequest[]  @relation("ApprovalDecider")
+  publishedReviews   PublishedReview[]
+  decidedPatches     SuggestedPatch[]
 }
 
 model GithubInstallation {
@@ -191,13 +335,256 @@ model ReviewRun {
   commitSha     String
   createdAt     DateTime        @default(now()) @db.Timestamptz(3)
 
-  pullRequest PullRequest  @relation("PullRequestReviewRuns", fields: [pullRequestId], references: [id], onDelete: Cascade)
-  currentFor  PullRequest? @relation("CurrentReviewRun")
+  /// Counts the times a worker took this run. A worker whose number is outdated may not write.
+  attempt         Int     @default(0)
+  /// The LangGraph checkpoint thread. Null until the first start and after a restart.
+  threadId        String?
+  /// Stopped by a person, so a webhook for the same commit must not bring it back.
+  cancelledByUser Boolean @default(false)
+  /// Why the run failed, in words that are safe to show.
+  failureReason   String?
+  /// Progress shown in the dashboard: stage, iteration, changed files, risks, explored files.
+  progress        Json?
+
+  pullRequest PullRequest            @relation("PullRequestReviewRuns", fields: [pullRequestId], references: [id], onDelete: Cascade)
+  currentFor  PullRequest?           @relation("CurrentReviewRun")
+  findings    Finding[]
+  tasks       InvestigationTask[]
+  logs        AgentExecutionLog[]
+  history     InvestigationHistory[]
+
+  verificationRuns VerificationRun[]
+  approvalRequests ApprovalRequest[]
+  publishedReviews PublishedReview[]
+  patches          SuggestedPatch[]
 
   /// One review per commit, however many webhooks arrive for it.
   @@unique([pullRequestId, commitSha])
   @@index([status])
   @@index([createdAt])
+}
+
+model Finding {
+  id                 String             @id @default(uuid()) @db.Uuid
+  reviewRunId        String             @db.Uuid
+  taskId             String?            @db.Uuid
+  filePath           String
+  lineNumber         Int
+  endLine            Int
+  title              String
+  description        String
+  category           FindingCategory
+  severity           FindingSeverity
+  /// From 0 to 1.
+  confidence         Float
+  /// Quotes from the code: [{ filePath, startLine, endLine, quote, source }].
+  evidence           Json
+  impact             String
+  /// Null when the critic judged the proposed fix to be wrong.
+  suggestedFix       String?
+  relatedSymbols     String[]
+  verificationStatus VerificationStatus
+  status             FindingStatus      @default(CANDIDATE)
+  rejectionReason    String?
+  criticNotes        String?
+  /// When a person last changed the text. That person then vouches for it.
+  editedAt           DateTime?          @db.Timestamptz(3)
+  createdAt          DateTime           @default(now()) @db.Timestamptz(3)
+
+  reviewRun     ReviewRun            @relation(fields: [reviewRunId], references: [id], onDelete: Cascade)
+  task          InvestigationTask?   @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  verifications VerificationResult[]
+  patches       SuggestedPatch[]
+
+  @@index([reviewRunId, status, severity])
+  @@index([reviewRunId, category])
+  @@index([taskId])
+}
+
+model InvestigationTask {
+  id              String                  @id @default(uuid()) @db.Uuid
+  reviewRunId     String                  @db.Uuid
+  /// The hypothesis under investigation.
+  taskDescription String
+  reason          String
+  filePath        String
+  symbol          String?
+  riskCategory    RiskCategory
+  priority        InvestigationPriority
+  status          InvestigationTaskStatus @default(PENDING)
+  iteration       Int
+  createdAt       DateTime                @default(now()) @db.Timestamptz(3)
+
+  reviewRun ReviewRun @relation(fields: [reviewRunId], references: [id], onDelete: Cascade)
+  findings  Finding[]
+
+  @@index([reviewRunId, iteration])
+}
+
+/// One row per agent step. Failed steps are kept because they also cost tokens.
+model AgentExecutionLog {
+  id            String               @id @default(uuid()) @db.Uuid
+  reviewRunId   String               @db.Uuid
+  agentName     String
+  inputSummary  String
+  outputSummary String
+  /// Milliseconds.
+  executionTime Int
+  inputTokens   Int                  @default(0)
+  /// Includes the model's thinking tokens.
+  outputTokens  Int                  @default(0)
+  /// Null when the step did not call Gemini.
+  model         String?
+  status        AgentExecutionStatus
+  createdAt     DateTime             @default(now()) @db.Timestamptz(3)
+
+  reviewRun ReviewRun @relation(fields: [reviewRunId], references: [id], onDelete: Cascade)
+
+  @@index([reviewRunId, createdAt])
+}
+
+/// Everything that happened in a review, in order. The live stream reads from here.
+model InvestigationHistory {
+  id          String   @id @default(uuid()) @db.Uuid
+  /// Position in the stream. Clients that reconnect continue after the last one they saw.
+  sequence    Int      @unique @default(autoincrement())
+  reviewRunId String   @db.Uuid
+  action      String
+  details     Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  reviewRun ReviewRun @relation(fields: [reviewRunId], references: [id], onDelete: Cascade)
+
+  @@index([reviewRunId, sequence])
+}
+
+/// One project of one commit, executed in the sandbox.
+model VerificationRun {
+  id                   String                @id @default(uuid()) @db.Uuid
+  reviewRunId          String                @db.Uuid
+  status               VerificationRunStatus @default(RUNNING)
+  target               VerificationTarget    @default(HEAD)
+  /// For example "Node.js 22". Null when nothing was started.
+  executionEnvironment String?
+  /// Directory of the project in the repository. Empty for the top level.
+  projectRoot          String                @default("")
+  commitSha            String
+  startedAt            DateTime              @default(now()) @db.Timestamptz(3)
+  completedAt          DateTime?             @db.Timestamptz(3)
+  /// Milliseconds.
+  duration             Int?
+  /// Of the test command.
+  exitCode             Int?
+  /// What a person should know, such as why something did not run.
+  notes                String[]
+  /// Commands with outcome, duration and logs: see SandboxStep.
+  steps                Json                  @default("[]")
+
+  reviewRun ReviewRun            @relation(fields: [reviewRunId], references: [id], onDelete: Cascade)
+  results   VerificationResult[]
+
+  @@index([reviewRunId, startedAt])
+}
+
+model VerificationResult {
+  id                String                   @id @default(uuid()) @db.Uuid
+  verificationRunId String                   @db.Uuid
+  findingId         String?                  @db.Uuid
+  kind              VerificationResultKind
+  /// The test, the rule of a linter, or for findings the reason in short.
+  testName          String
+  status            VerificationResultStatus
+  /// For findings: why the status was given, with the evidence.
+  output            String?
+  errorOutput       String?
+  createdAt         DateTime                 @default(now()) @db.Timestamptz(3)
+
+  verificationRun VerificationRun @relation(fields: [verificationRunId], references: [id], onDelete: Cascade)
+  finding         Finding?        @relation(fields: [findingId], references: [id], onDelete: Cascade)
+
+  @@index([verificationRunId, kind])
+  @@index([findingId])
+}
+
+/// A pause of the review for a person. Decided requests are kept as the approval history.
+model ApprovalRequest {
+  id          String         @id @default(uuid()) @db.Uuid
+  reviewRunId String         @db.Uuid
+  /// Counts the requests of one review. Only the last one can be pending.
+  revision    Int
+  /// The person whose edit or request led to this one. Null when the review itself asks.
+  requestedBy String?        @db.Uuid
+  status      ApprovalStatus @default(PENDING)
+  decidedBy   String?        @db.Uuid
+  /// What was decided in detail: note, edits, findings. See ApprovalDecision.
+  decision    Json?
+  expiresAt   DateTime       @db.Timestamptz(3)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  approvedAt  DateTime?      @db.Timestamptz(3)
+  rejectedAt  DateTime?      @db.Timestamptz(3)
+  /// When it stopped being pending, whatever the outcome.
+  decidedAt   DateTime?      @db.Timestamptz(3)
+
+  reviewRun       ReviewRun        @relation(fields: [reviewRunId], references: [id], onDelete: Cascade)
+  requester       User?            @relation("ApprovalRequester", fields: [requestedBy], references: [id], onDelete: SetNull)
+  decider         User?            @relation("ApprovalDecider", fields: [decidedBy], references: [id], onDelete: SetNull)
+  publishedReview PublishedReview?
+
+  @@unique([reviewRunId, revision])
+  @@index([status, expiresAt])
+}
+
+/// A review on GitHub. The row is written before GitHub is called, so an interruption can be noticed.
+model PublishedReview {
+  /// Also written into the review on GitHub, to recognize it there.
+  id                String            @id @default(uuid()) @db.Uuid
+  reviewRunId       String            @db.Uuid
+  /// One approval publishes at most one review.
+  approvalRequestId String            @unique @db.Uuid
+  githubReviewId    BigInt?           @unique
+  reviewStatus      PublicationStatus @default(PUBLISHING)
+  htmlUrl           String?
+  body              String
+  /// Inline comments: [{ findingId, path, line, startLine, body }].
+  comments          Json
+  failureReason     String?
+  createdAt         DateTime          @default(now()) @db.Timestamptz(3)
+  publishedAt       DateTime?         @db.Timestamptz(3)
+  publishedBy       String?           @db.Uuid
+
+  reviewRun       ReviewRun       @relation(fields: [reviewRunId], references: [id], onDelete: Cascade)
+  approvalRequest ApprovalRequest @relation(fields: [approvalRequestId], references: [id], onDelete: Cascade)
+  publisher       User?           @relation(fields: [publishedBy], references: [id], onDelete: SetNull)
+
+  @@index([reviewRunId, createdAt])
+}
+
+/// A fix written by Gemini. PatchGuard never applies it to the repository.
+model SuggestedPatch {
+  id            String      @id @default(uuid()) @db.Uuid
+  reviewRunId   String      @db.Uuid
+  findingId     String      @db.Uuid
+  status        PatchStatus @default(PROPOSED)
+  filePath      String
+  /// Lines of the reviewed commit that the patch replaces.
+  startLine     Int
+  endLine       Int
+  originalCode  String
+  suggestedCode String
+  unifiedDiff   String
+  explanation   String
+  /// Why the patch is INVALID.
+  failureReason String?
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+  decidedAt     DateTime?   @db.Timestamptz(3)
+  decidedBy     String?     @db.Uuid
+
+  reviewRun ReviewRun @relation(fields: [reviewRunId], references: [id], onDelete: Cascade)
+  finding   Finding   @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  decider   User?     @relation(fields: [decidedBy], references: [id], onDelete: SetNull)
+
+  @@index([reviewRunId, createdAt])
+  @@index([findingId])
 }
 
 model WebhookEvent {

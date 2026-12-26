@@ -22,6 +22,11 @@
     "test:all": "npm run test && npm run test:integration"
   },
   "dependencies": {
+    "@langchain/core": "^1.5.7",
+    "@langchain/google-genai": "^2.3.12",
+    "@langchain/langgraph": "^1.8.2",
+    "@langchain/langgraph-checkpoint": "^1.2.3",
+    "@langchain/langgraph-checkpoint-postgres": "^1.2.0",
     "@nestjs/bullmq": "^11.0.5",
     "@nestjs/common": "^11.2.15",
     "@nestjs/config": "^4.0.4",
@@ -38,6 +43,7 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "cookie-parser": "^1.4.7",
+    "diff": "^10.0.1",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "helmet": "^8.3.1",
@@ -47,7 +53,13 @@
     "passport-jwt": "^4.0.1",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "tree-sitter": "^0.21.1",
+    "tree-sitter-java": "^0.23.5",
+    "tree-sitter-javascript": "^0.23.1",
+    "tree-sitter-python": "^0.23.4",
+    "tree-sitter-typescript": "^0.23.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
@@ -75,7 +87,7 @@
       {
         "displayName": "unit",
         "rootDir": ".",
-        "testEnvironment": "node",
+        "testEnvironment": "<rootDir>/test/support/tree-sitter-environment.cjs",
         "moduleFileExtensions": [
           "js",
           "json",
@@ -93,13 +105,14 @@
           "<rootDir>/src/**/*.spec.ts"
         ],
         "setupFiles": [
-          "reflect-metadata"
+          "reflect-metadata",
+          "<rootDir>/test/support/tree-sitter-setup.cjs"
         ]
       },
       {
         "displayName": "integration",
         "rootDir": ".",
-        "testEnvironment": "node",
+        "testEnvironment": "<rootDir>/test/support/tree-sitter-environment.cjs",
         "moduleFileExtensions": [
           "js",
           "json",
@@ -118,7 +131,8 @@
         ],
         "setupFiles": [
           "reflect-metadata",
-          "<rootDir>/test/support/env.ts"
+          "<rootDir>/test/support/env.ts",
+          "<rootDir>/test/support/tree-sitter-setup.cjs"
         ],
         "globalSetup": "<rootDir>/test/support/global-setup.ts"
       }

@@ -3,6 +3,7 @@
 import { GitPullRequestIcon, SearchXIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback } from "react";
+import { ImportButton } from "@/components/pull-requests/import-button";
 import { PullRequestTable } from "@/components/pull-requests/pull-request-table";
 import { FilterSelect } from "@/components/shared/filter-select";
 import { PageHeader } from "@/components/shared/page-header";
@@ -43,7 +44,11 @@ export function PullRequestsView() {
 
   return (
     <div className="grid grid-cols-1 gap-6">
-      <PageHeader title="Pull requests" description="Updated by GitHub webhooks as work happens." />
+      <PageHeader
+        title="Pull requests"
+        description="Read from GitHub every few minutes, and at once when a webhook arrives."
+        action={<ImportButton />}
+      />
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput label="Search pull requests" value={search} onChange={onSearch} />
         <FilterSelect
@@ -110,7 +115,8 @@ export function NoPullRequests() {
         </Button>
       }
     >
-      Open or update a pull request in a connected repository and it will appear here.
+      Open pull requests of your connected repositories appear here. If one is missing, check that its
+      repository is connected, then choose “Check GitHub now” on the Pull requests page.
     </EmptyState>
   );
 }

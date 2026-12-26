@@ -1,9 +1,6 @@
 # AI engine
 
-Reserved for Phase 2: the LangGraph investigation engine. There is no code here yet.
+The engine is part of the NestJS backend, because Phase 2 asks for TypeScript only and no second backend:
 
-What Phase 1 already provides for it:
-
-- A `ReviewRun` with status `PENDING` for the head commit of every open pull request. The engine picks these up, sets `RUNNING`, and finishes with `COMPLETED` or `FAILED`.
-- Runs for superseded commits and closed pull requests are set to `CANCELLED`, also while they are `RUNNING`. The engine should check for that before it writes results.
-- Changed files with patches in `PullRequestFile`, and the full unified diff through `GithubApiService.getPullRequestDiff`.
+- Code: [`backend/src/modules/ai/`](../backend/src/modules/ai)
+- Documentation: [`docs/ai-engine.md`](../docs/ai-engine.md)

@@ -1,6 +1,6 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { pullRequestsService, type PullRequestQuery } from "@/services/pull-requests.service";
 
 /** Pull requests change through webhooks, so open pages look for news themselves. */
@@ -12,6 +12,19 @@ export function usePullRequests(query: PullRequestQuery) {
     queryFn: () => pullRequestsService.list(query),
     placeholderData: keepPreviousData,
     refetchInterval: REFRESH_MS,
+  });
+}
+
+export function useImportPullRequests() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: pullRequestsService.import,
+    onSettled: () =>
+      Promise.all(
+        [["pull-requests"], ["repositories"], ["reviews"]].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
   });
 }
 

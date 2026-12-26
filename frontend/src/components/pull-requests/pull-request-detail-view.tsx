@@ -5,6 +5,7 @@ import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { FileDiff, LineCounts } from "@/components/pull-requests/file-diff";
 import { Branches } from "@/components/pull-requests/pull-request-table";
+import { FindingsPanel } from "@/components/reviews/findings-panel";
 import { Pagination } from "@/components/shared/pagination";
 import { QueryList } from "@/components/shared/query-view";
 import { RelativeTime } from "@/components/shared/relative-time";
@@ -98,12 +99,7 @@ function Detail({ pullRequest }: { pullRequest: PullRequestDetail }) {
             <Commits commits={pullRequest.commits} total={pullRequest.commitCount} />
           </TabsContent>
           <TabsContent value="findings">
-            <Card>
-              <EmptyState icon={ScanSearchIcon} title="No findings to show">
-                The AI review engine is not part of this version. Bugs, security problems and
-                regressions it finds will be listed here.
-              </EmptyState>
-            </Card>
+            <Findings pullRequest={pullRequest} />
           </TabsContent>
           <TabsContent value="description">
             <Card className="p-5">
@@ -146,6 +142,30 @@ function Files({ pullRequest }: { pullRequest: PullRequestDetail }) {
         )}
       </QueryList>
     </Card>
+  );
+}
+
+function Findings({ pullRequest }: { pullRequest: PullRequestDetail }) {
+  const review = pullRequest.reviews.find(({ commitSha }) => commitSha === pullRequest.commitSha);
+  if (!review) {
+    return (
+      <Card>
+        <EmptyState icon={ScanSearchIcon} title="No findings to show">
+          The current commit has no review. Open pull requests are reviewed after each push.
+        </EmptyState>
+      </Card>
+    );
+  }
+  return (
+    <div className="grid grid-cols-1 gap-4">
+      <p className="text-sm text-muted-foreground">
+        {review.summary ?? "The investigation of this commit has no result yet."}{" "}
+        <Link href={`/reviews/${review.id}`} className="font-medium text-foreground hover:underline">
+          Open the investigation
+        </Link>
+      </p>
+      <FindingsPanel reviewId={review.id} reviewStatus={review.status} />
+    </div>
   );
 }
 
@@ -223,7 +243,9 @@ function ReviewHistory({ reviews }: { reviews: ReviewSummary[] }) {
       {reviews.map((review) => (
         <li key={review.id} className="flex items-center justify-between gap-3 text-sm">
           <span>
-            <code className="text-xs">{shortSha(review.commitSha)}</code>
+            <Link href={`/reviews/${review.id}`} className="hover:underline">
+              <code className="text-xs">{shortSha(review.commitSha)}</code>
+            </Link>
             <span className="block text-xs text-muted-foreground">
               <RelativeTime value={review.createdAt} />
             </span>
