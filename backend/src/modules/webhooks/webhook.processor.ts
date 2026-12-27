@@ -2,6 +2,7 @@ import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { WebhookProcessingStatus } from '@prisma/client';
 import { Job, Queue, UnrecoverableError } from 'bullmq';
+import { runJobInContext } from '../../common/logging/request-context';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RECOVER_WEBHOOKS_JOB, WEBHOOK_QUEUE } from '../../shared/constants/webhooks';
 import { errorMessage } from '../../shared/utils/errors';
@@ -44,6 +45,10 @@ export class WebhookProcessor extends WorkerHost implements OnApplicationBootstr
   }
 
   async process(job: Job<WebhookJobData>): Promise<void> {
+    await runJobInContext(job, () => this.handle(job));
+  }
+
+  private async handle(job: Job<WebhookJobData>): Promise<void> {
     if (job.name === RECOVER_WEBHOOKS_JOB) {
       await this.recovery.recover();
       return;

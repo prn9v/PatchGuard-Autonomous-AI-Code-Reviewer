@@ -2,6 +2,7 @@ import { InjectQueue, OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullm
 import { Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { DelayedError, Job, Queue, UnrecoverableError } from 'bullmq';
 import { GraphRecursionError } from '@langchain/langgraph';
+import { runJobInContext } from '../../common/logging/request-context';
 import { RECOVER_REVIEWS_JOB, REVIEW_QUEUE } from '../../shared/constants/reviews';
 import { errorMessage } from '../../shared/utils/errors';
 import { GithubApiError } from '../github/github-api.error';
@@ -51,6 +52,10 @@ export class ReviewProcessor extends WorkerHost implements OnApplicationBootstra
   }
 
   async process(job: Job<ReviewJobData>, token?: string): Promise<void> {
+    await runJobInContext(job, () => this.handle(job, token));
+  }
+
+  private async handle(job: Job<ReviewJobData>, token?: string): Promise<void> {
     if (job.name === RECOVER_REVIEWS_JOB) {
       await this.recovery.recover();
       return;

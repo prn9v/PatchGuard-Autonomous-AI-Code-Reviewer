@@ -1,0 +1,42 @@
+{
+  "fixtureId": "logic-null-handling",
+  "title": "Show the city on the customer card",
+  "description": "The card shows only the name so far. Sales asked for the city as well.",
+  "repositoryLanguage": "typescript",
+  "group": "LOGIC",
+  "injectedBugCategory": "NULL_HANDLING",
+  "isCleanPR": false,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "The address is null for customers without an order. The `!` hides that from the compiler, and one such customer makes the whole list fail.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "null-address",
+      "title": "The list crashes for customers without an address",
+      "description": "address can be null, but it is read with a non-null assertion, which throws a TypeError.",
+      "category": "LOGIC_BUG",
+      "alsoAccepted": [
+        "ERROR_HANDLING",
+        "REGRESSION"
+      ],
+      "severity": "HIGH",
+      "filePath": "src/customer-cards.ts",
+      "anchor": "customer.address!.city",
+      "concepts": [
+        [
+          "null",
+          "undefined",
+          "non-null",
+          "typeerror"
+        ],
+        [
+          "address",
+          "city"
+        ]
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { Request, Response } from 'express';
+import { currentContext } from '../logging/request-context';
 import type { ErrorBodyDto } from '../dto/error-response.dto';
 
 /** Turns every error into `{ error }`. Unexpected errors are logged, never sent to the client. */
@@ -21,7 +22,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       );
     }
     if (response.headersSent) return;
-    response.status(error.statusCode).json({ error });
+    const requestId = currentContext()?.requestId;
+    response.status(error.statusCode).json({ error: { ...error, ...(requestId ? { requestId } : {}) } });
   }
 
   private toErrorBody(exception: unknown): ErrorBodyDto {

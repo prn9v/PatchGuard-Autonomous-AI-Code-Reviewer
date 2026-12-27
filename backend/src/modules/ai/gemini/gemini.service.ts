@@ -59,11 +59,15 @@ export class GeminiService {
     for (let attempt = 0; ; attempt += 1) {
       let failure: GeminiError;
       try {
-        const answer = await this.gate.run(() => this.send(messages, responseSchema, signal), signal);
+        let sentAt = 0;
+        const answer = await this.gate.run(() => {
+          sentAt = performance.now();
+          return this.send(messages, responseSchema, signal);
+        }, signal);
         const input = answer.usage_metadata?.input_tokens ?? 0;
         // Thinking tokens appear only in the total, and are billed as output.
         const output = Math.max(answer.usage_metadata?.output_tokens ?? 0, (answer.usage_metadata?.total_tokens ?? 0) - input);
-        meter.add(input, output);
+        meter.add(input, output, performance.now() - sentAt);
 
         const parsed = parseAnswer(answer.text, schema);
         if (parsed.ok) return parsed.value;

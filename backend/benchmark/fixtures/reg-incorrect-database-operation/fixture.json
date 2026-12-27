@@ -1,0 +1,49 @@
+{
+  "fixtureId": "reg-incorrect-database-operation",
+  "title": "Archive finished tasks in one statement",
+  "description": "Replaces the loop with `updateMany`, which is much faster for large projects.",
+  "repositoryLanguage": "typescript",
+  "group": "REGRESSION",
+  "injectedBugCategory": "INCORRECT_DATABASE_OPERATION",
+  "isCleanPR": false,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "The new statement lost the condition on `projectId`, so archiving one project archives the finished tasks of all of them.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "update-without-project",
+      "title": "archiveDone changes the tasks of every project",
+      "description": "updateMany filters only by status, so finished tasks of other projects are archived too.",
+      "category": "DATABASE_CONSISTENCY",
+      "alsoAccepted": [
+        "REGRESSION",
+        "LOGIC_BUG",
+        "MISSING_AUTHORIZATION",
+        "SECURITY_VULNERABILITY"
+      ],
+      "severity": "CRITICAL",
+      "filePath": "src/archive.service.ts",
+      "anchor": "where: { status: 'done' }",
+      "concepts": [
+        [
+          "projectid",
+          "project id",
+          "other project",
+          "all project",
+          "every project",
+          "each project",
+          "filter",
+          "scop"
+        ],
+        [
+          "archiv",
+          "updat",
+          "task"
+        ]
+      ]
+    }
+  ]
+}

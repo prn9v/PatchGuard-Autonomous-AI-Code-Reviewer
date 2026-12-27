@@ -1,0 +1,50 @@
+{
+  "fixtureId": "reg-missing-error-handling",
+  "title": "Simplify the reminder sender",
+  "description": "Removes some boilerplate around sending.",
+  "repositoryLanguage": "javascript",
+  "group": "REGRESSION",
+  "injectedBugCategory": "MISSING_ERROR_HANDLING",
+  "isCleanPR": false,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "Without the try block, the first address that fails ends the loop. All later recipients get nothing, and no retry is saved.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "one-failure-stops-all",
+      "title": "One failed address stops all later reminders",
+      "description": "The try/catch around send was removed, so a rejected send ends the loop and nothing is recorded for a retry.",
+      "category": "ERROR_HANDLING",
+      "alsoAccepted": [
+        "REGRESSION",
+        "LOGIC_BUG"
+      ],
+      "severity": "HIGH",
+      "filePath": "src/reminders.js",
+      "anchor": "await mailer.send(",
+      "concepts": [
+        [
+          "catch",
+          "error handl",
+          "throw",
+          "reject",
+          "fail",
+          "exception"
+        ],
+        [
+          "remaining",
+          "rest",
+          "other",
+          "later",
+          "loop",
+          "stop",
+          "abort",
+          "recipient"
+        ]
+      ]
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import { EnvironmentVariables, NodeEnv, validateEnvironment } from './validation';
+import { EnvironmentVariables, LogFormat, NodeEnv, validateEnvironment } from './validation';
 
 export interface GithubConfig {
   appId?: string;
@@ -21,6 +21,9 @@ export interface GeminiConfig {
   maxRetries: number;
   requestsPerMinute: number;
   maxOutputTokens: number;
+  /** US dollars for a million tokens. Both together replace the built-in price list. */
+  inputPrice?: number;
+  outputPrice?: number;
 }
 
 /** Limits that keep one review from growing without bound. */
@@ -50,10 +53,13 @@ export interface PublishingConfig {
 
 export interface AppConfig {
   nodeEnv: NodeEnv;
+  logFormat: LogFormat;
   port: number;
   frontendUrl: string;
   trustProxyHops: number;
   databaseUrl: string;
+  /** Connections of the application. LangGraph's checkpoints use up to 5 more. */
+  databasePoolSize: number;
   redisUrl: string;
   queuePrefix: string;
   jwt: { secret: string; expiresInSeconds: number };
@@ -75,10 +81,12 @@ const withoutTrailingSlash = (url: string): string => url.replace(/\/+$/, '');
 export function toAppConfig(env: EnvironmentVariables): AppConfig {
   return {
     nodeEnv: env.NODE_ENV,
+    logFormat: env.LOG_FORMAT ?? (env.NODE_ENV === NodeEnv.Production ? LogFormat.Json : LogFormat.Text),
     port: env.PORT,
     frontendUrl: withoutTrailingSlash(env.FRONTEND_URL),
     trustProxyHops: env.TRUST_PROXY_HOPS,
     databaseUrl: env.DATABASE_URL,
+    databasePoolSize: env.DATABASE_POOL_SIZE,
     redisUrl: env.REDIS_URL,
     queuePrefix: env.QUEUE_PREFIX,
     jwt: { secret: env.JWT_SECRET, expiresInSeconds: env.JWT_EXPIRES_IN_SECONDS },
@@ -101,6 +109,8 @@ export function toAppConfig(env: EnvironmentVariables): AppConfig {
       maxRetries: env.GEMINI_MAX_RETRIES,
       requestsPerMinute: env.GEMINI_REQUESTS_PER_MINUTE,
       maxOutputTokens: env.GEMINI_MAX_OUTPUT_TOKENS,
+      inputPrice: env.GEMINI_INPUT_PRICE,
+      outputPrice: env.GEMINI_OUTPUT_PRICE,
     },
     investigation: {
       maxIterations: env.AI_MAX_ITERATIONS,

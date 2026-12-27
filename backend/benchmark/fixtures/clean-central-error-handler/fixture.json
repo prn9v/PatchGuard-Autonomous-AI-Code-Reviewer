@@ -1,0 +1,16 @@
+{
+  "fixtureId": "clean-central-error-handler",
+  "title": "Handle errors of async routes in one place",
+  "description": "Each route had its own try/catch that did the same. The wrapper passes errors on to the error handler of the app.",
+  "repositoryLanguage": "javascript",
+  "group": "CLEAN",
+  "injectedBugCategory": null,
+  "isCleanPR": true,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "A `catch` is removed, but the wrapper and the error handler of the router do the same work.",
+  "deletedFiles": [],
+  "expectedFindings": []
+}

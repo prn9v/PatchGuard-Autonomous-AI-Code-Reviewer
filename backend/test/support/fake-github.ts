@@ -78,6 +78,12 @@ export class FakeGithub {
       this.failures -= 1;
       return send(response, 502, {});
     }
+    if (path === '/login/oauth/authorize') {
+      // The first person agrees at once.
+      const back = new URL(url.searchParams.get('redirect_uri')!);
+      back.search = new URLSearchParams({ code: [...this.people.keys()][0] ?? '', state: url.searchParams.get('state') ?? '' }).toString();
+      return void response.writeHead(302, { Location: back.href }).end();
+    }
     if (path === '/login/oauth/access_token') {
       const { code } = JSON.parse(await readBody(request)) as { code: string };
       return send(response, 200, this.people.has(code) ? { access_token: `user:${code}` } : { error: 'bad_verification_code' });
@@ -127,7 +133,7 @@ export class FakeGithub {
     }
 
     const person = token.startsWith('user:') ? this.people.get(token.slice(5)) : undefined;
-    if (person && path === '/user') return { ...person, avatar_url: `https://avatars.example/${person.id}` };
+    if (person && path === '/user') return { ...person, avatar_url: `https://avatars.githubusercontent.com/u/${person.id}` };
     if (person && path === '/user/installations') return { installations: [...this.installations.values()] };
     const userRepositories = /^\/user\/installations\/(\d+)\/repositories$/.exec(path);
     if (person && userRepositories) {

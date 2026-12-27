@@ -1,0 +1,51 @@
+{
+  "fixtureId": "con-duplicate-processing",
+  "title": "Mark payouts as sent only after the bank accepted them",
+  "description": "A payout that the bank refused was marked as sent before. Now the mark comes last.",
+  "repositoryLanguage": "typescript",
+  "group": "CONCURRENCY",
+  "injectedBugCategory": "DUPLICATE_PROCESSING",
+  "isCleanPR": false,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "The claim was what kept two workers apart. Checked first and set last, it lets both send the money.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "payout-sent-twice",
+      "title": "A payout can be sent twice",
+      "description": "The key is checked before the transfer and set only afterwards, so two deliveries of the same job both transfer.",
+      "category": "RACE_CONDITION",
+      "alsoAccepted": [
+        "CONCURRENCY",
+        "PAYMENT_STATE_TRANSITION",
+        "DATABASE_CONSISTENCY",
+        "REGRESSION"
+      ],
+      "severity": "CRITICAL",
+      "filePath": "src/payout.worker.ts",
+      "anchor": "if (await store.isClaimed(key)) return;",
+      "endAnchor": "await store.claim(key);",
+      "concepts": [
+        [
+          "twice",
+          "duplicate",
+          "double",
+          "race",
+          "concurren",
+          "idempot",
+          "at the same time",
+          "two worker"
+        ],
+        [
+          "payout",
+          "transfer",
+          "claim",
+          "job"
+        ]
+      ]
+    }
+  ]
+}

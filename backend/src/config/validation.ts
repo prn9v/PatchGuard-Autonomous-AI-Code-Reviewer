@@ -22,6 +22,11 @@ export enum NodeEnv {
   Production = 'production',
 }
 
+export enum LogFormat {
+  Text = 'text',
+  Json = 'json',
+}
+
 const URL_OPTIONS = { require_tld: false, require_protocol: true };
 
 /** Treats `KEY=` in an env file the same as leaving the key out. */
@@ -36,9 +41,23 @@ const IntegerSetting = (min: number, max: number) =>
     Max(max),
   );
 
+const PriceSetting = () =>
+  applyDecorators(
+    Transform(({ value }: { value: unknown }) => (value === '' || value === undefined ? undefined : Number(value))),
+    IsOptional(),
+    IsNumber(),
+    Min(0),
+  );
+
 export class EnvironmentVariables {
   @IsEnum(NodeEnv)
   NODE_ENV: NodeEnv = NodeEnv.Development;
+
+  /** JSON in production, text otherwise. */
+  @EmptyAsUndefined()
+  @IsOptional()
+  @IsEnum(LogFormat)
+  LOG_FORMAT?: LogFormat;
 
   @Type(() => Number)
   @IsInt()
@@ -58,6 +77,9 @@ export class EnvironmentVariables {
 
   @Matches(/^postgres(ql)?:\/\//, { message: 'DATABASE_URL must be a postgresql:// URL' })
   DATABASE_URL!: string;
+
+  @IntegerSetting(2, 200)
+  DATABASE_POOL_SIZE: number = 10;
 
   @Matches(/^rediss?:\/\//, { message: 'REDIS_URL must be a redis:// URL' })
   REDIS_URL!: string;
@@ -145,6 +167,13 @@ export class EnvironmentVariables {
   /** Includes the model's thinking tokens. */
   @IntegerSetting(1_024, 65_536)
   GEMINI_MAX_OUTPUT_TOKENS: number = 16_384;
+
+  /** US dollars for a million tokens. Needed only for models that the built-in price list does not know. */
+  @PriceSetting()
+  GEMINI_INPUT_PRICE?: number;
+
+  @PriceSetting()
+  GEMINI_OUTPUT_PRICE?: number;
 
   @IntegerSetting(1, 10)
   AI_MAX_ITERATIONS: number = 3;

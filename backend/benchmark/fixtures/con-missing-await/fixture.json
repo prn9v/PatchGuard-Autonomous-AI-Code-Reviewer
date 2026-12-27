@@ -1,0 +1,48 @@
+{
+  "fixtureId": "con-missing-await",
+  "title": "Publish the changelog after all packages",
+  "description": "Uses forEach, like the rest of the code base.",
+  "repositoryLanguage": "typescript",
+  "group": "CONCURRENCY",
+  "injectedBugCategory": "RACE_CONDITION",
+  "isCleanPR": false,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "`forEach` does not wait for async functions. The release is announced before anything is published, and errors are lost.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "foreach-async",
+      "title": "The release is announced before the packages are published",
+      "description": "forEach ignores the promises, so announce runs first and failed uploads are not noticed.",
+      "category": "CONCURRENCY",
+      "alsoAccepted": [
+        "RACE_CONDITION",
+        "ERROR_HANDLING",
+        "LOGIC_BUG",
+        "REGRESSION"
+      ],
+      "severity": "HIGH",
+      "filePath": "src/release.ts",
+      "anchor": "packages.forEach(async",
+      "endAnchor": "await registry.publish(name);",
+      "concepts": [
+        [
+          "foreach",
+          "await",
+          "promise",
+          "wait"
+        ],
+        [
+          "publish",
+          "announc",
+          "package",
+          "error",
+          "reject"
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "fixtureId": "sec-sensitive-data-exposure",
+  "title": "Return the full profile from the members API",
+  "description": "The new profile page needs more fields, such as the time zone and the job title.",
+  "repositoryLanguage": "typescript",
+  "group": "SECURITY",
+  "injectedBugCategory": "SENSITIVE_DATA_EXPOSURE",
+  "isCleanPR": false,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "Spreading the database record puts `passwordHash` and `resetToken` into the response of a public endpoint.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "password-hash-in-response",
+      "title": "The members API returns password hashes and reset tokens",
+      "description": "The whole user record is spread into the response, including passwordHash and resetToken.",
+      "category": "SECURITY_VULNERABILITY",
+      "alsoAccepted": [
+        "API_CONTRACT",
+        "REGRESSION",
+        "LOGIC_BUG"
+      ],
+      "severity": "CRITICAL",
+      "filePath": "src/members.service.ts",
+      "anchor": "return { ...user",
+      "concepts": [
+        [
+          "password",
+          "resettoken",
+          "reset token",
+          "credential",
+          "secret",
+          "sensitive"
+        ],
+        [
+          "expos",
+          "leak",
+          "return",
+          "response",
+          "disclos",
+          "includ"
+        ]
+      ]
+    }
+  ]
+}

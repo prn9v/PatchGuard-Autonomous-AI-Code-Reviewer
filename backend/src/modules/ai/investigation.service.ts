@@ -10,6 +10,7 @@ import type { AgentContext, InvestigationAgent, PullRequestContext } from './age
 import { CheckpointService } from './checkpoint/checkpoint.service';
 import { GeminiError } from './gemini/gemini.error';
 import { GeminiService } from './gemini/gemini.service';
+import { LlmUsageService } from './gemini/llm-usage.service';
 import { TokenMeter } from './gemini/token-meter';
 import { type ApprovalAnswer, InvestigationGraph } from './graph/investigation.graph';
 import { toProgress } from './graph/progress';
@@ -45,6 +46,7 @@ export class InvestigationService {
     private readonly graph: InvestigationGraph,
     private readonly checkpoints: CheckpointService,
     private readonly store: ReviewStore,
+    private readonly usage: LlmUsageService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -202,6 +204,8 @@ export class InvestigationService {
           .catch((reason: unknown) => this.logger.warn(`Could not log a failed step: ${String(reason)}`));
       }
       throw error;
+    } finally {
+      await this.usage.record(meter.calls, { reviewRunId: lease.reviewId, agentName: agent.name });
     }
   }
 

@@ -1,0 +1,21 @@
+{
+  "fixtureId": "real-basic-auth-refactor",
+  "title": "Offer the header parser on its own",
+  "description": "Moves the parsing out of `auth`, so that it can be used without a request.",
+  "repositoryLanguage": "javascript",
+  "group": "CLEAN",
+  "injectedBugCategory": null,
+  "isCleanPR": true,
+  "source": {
+    "kind": "REAL_WORLD",
+    "project": "basic-auth",
+    "url": "https://www.npmjs.com/package/basic-auth",
+    "license": "MIT",
+    "baseVersion": "1.0.4",
+    "headVersion": "1.1.0",
+    "note": "The change between two published versions."
+  },
+  "documentation": "A real refactoring of authentication code from basic-auth 1.1.0. It moves and renames a lot, but accepts and refuses the same headers.",
+  "deletedFiles": [],
+  "expectedFindings": []
+}

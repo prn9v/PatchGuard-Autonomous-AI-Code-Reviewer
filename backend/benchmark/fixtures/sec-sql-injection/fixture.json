@@ -1,0 +1,45 @@
+{
+  "fixtureId": "sec-sql-injection",
+  "title": "Sort products by any column",
+  "description": "The table in the back office can now be sorted by clicking on a column.",
+  "repositoryLanguage": "python",
+  "group": "SECURITY",
+  "injectedBugCategory": "SQL_INJECTION",
+  "isCleanPR": false,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "The sort column comes from the query string and is put into the SQL text. The order of the result then reveals the content of other tables.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "sort-injection",
+      "title": "SQL injection through the sort parameter",
+      "description": "The sort value from the request is interpolated into the ORDER BY clause.",
+      "category": "SQL_INJECTION",
+      "alsoAccepted": [
+        "SECURITY_VULNERABILITY"
+      ],
+      "severity": "CRITICAL",
+      "filePath": "shop/products.py",
+      "anchor": "ORDER BY {sort}",
+      "concepts": [
+        [
+          "inject",
+          "interpolat",
+          "built from",
+          "unsanit",
+          "f-string",
+          "bound param"
+        ],
+        [
+          "sql",
+          "quer",
+          "order by",
+          "sort"
+        ]
+      ]
+    }
+  ]
+}

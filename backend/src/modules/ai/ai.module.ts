@@ -17,6 +17,7 @@ import { AiController } from './ai.controller';
 import { AiService } from './ai.service';
 import { CheckpointService } from './checkpoint/checkpoint.service';
 import { GeminiService } from './gemini/gemini.service';
+import { LlmUsageService } from './gemini/llm-usage.service';
 import { InvestigationGraph } from './graph/investigation.graph';
 import { InvestigationService } from './investigation.service';
 import { ReviewNotifier } from './review-notifier.service';
@@ -38,6 +39,7 @@ import { ReviewProcessor } from './review.processor';
     InvestigationService,
     CheckpointService,
     GeminiService,
+    LlmUsageService,
     InvestigationGraph,
     DiffPlannerAgent,
     CodeExplorerAgent,
@@ -50,6 +52,6 @@ import { ReviewProcessor } from './review.processor';
     PatchGeneratorAgent,
     ReviewPublisherAgent,
   ],
-  exports: [ReviewStore],
+  exports: [ReviewStore, GeminiService, LlmUsageService, InvestigationGraph],
 })
 export class AiModule {}

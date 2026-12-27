@@ -1,0 +1,51 @@
+{
+  "fixtureId": "con-race-condition",
+  "title": "Log how much stock is left after a reservation",
+  "description": "Support wants to see the remaining stock in the log, so the current value has to be read first.",
+  "repositoryLanguage": "typescript",
+  "group": "CONCURRENCY",
+  "injectedBugCategory": "RACE_CONDITION",
+  "isCleanPR": false,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "One atomic statement became a read followed by a write. Two orders can read the same stock, and both succeed.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "lost-update",
+      "title": "Two orders can sell the same item",
+      "description": "The stock is read and written in separate statements without a lock, so concurrent reservations oversell.",
+      "category": "RACE_CONDITION",
+      "alsoAccepted": [
+        "CONCURRENCY",
+        "DATABASE_CONSISTENCY",
+        "REGRESSION"
+      ],
+      "severity": "CRITICAL",
+      "filePath": "src/stock.ts",
+      "anchor": "SELECT stock FROM products",
+      "endAnchor": "'UPDATE products SET stock = $1 WHERE id = $2'",
+      "concepts": [
+        [
+          "race",
+          "concurren",
+          "atomic",
+          "simultaneous",
+          "same time",
+          "lost update",
+          "toctou",
+          "parallel"
+        ],
+        [
+          "stock",
+          "oversell",
+          "oversold",
+          "reserv",
+          "inventory"
+        ]
+      ]
+    }
+  ]
+}
