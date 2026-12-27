@@ -21,7 +21,7 @@ export function OverviewTiles({ query }: { query: AnalyticsQuery }) {
       );
     }
     return (
-      <div role="status" className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
+      <div role="status" className="grid grid-cols-2 gap-4 lg:grid-cols-3">
         <span className="sr-only">Loading the overview</span>
         {Array.from({ length: 6 }, (_, index) => (
           <Skeleton key={index} className="h-28" />

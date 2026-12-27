@@ -69,7 +69,7 @@ export function RepositoryTable({ repositories }: { repositories: Repository[] }
               <TableCell>
                 <Link
                   href={`/pull-requests?repository=${repository.id}`}
-                  className="rounded-sm font-medium outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  className="rounded-sm font-bold outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
                   {repository.name}
                 </Link>

@@ -1,0 +1,197 @@
+/* Motion of the landing page. Without scroll timelines, or with reduced motion, everything simply stands in place. */
+
+/* The four sides of the patch are sewn one after the other, and the needle goes ahead of the thread. */
+.lp-side {
+  position: absolute;
+  --thread-line: var(--stitch) 0 13px, transparent 13px 21px;
+}
+.lp-side:is([data-side="top"], [data-side="bottom"]) {
+  inset-inline: 12px;
+  height: 3px;
+  background: repeating-linear-gradient(90deg, var(--thread-line));
+}
+.lp-side:is([data-side="left"], [data-side="right"]) {
+  inset-block: 12px;
+  width: 3px;
+  background: repeating-linear-gradient(180deg, var(--thread-line));
+}
+.lp-side[data-side="top"] {
+  top: 9px;
+}
+.lp-side[data-side="right"] {
+  right: 9px;
+}
+.lp-side[data-side="bottom"] {
+  bottom: 9px;
+}
+.lp-side[data-side="left"] {
+  left: 9px;
+}
+
+.lp-needle {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  width: 64px;
+  height: 10px;
+  transform-origin: 0 50%;
+  rotate: -38deg;
+}
+
+.lp-struck {
+  text-decoration: line-through dashed 0.055em var(--stitch);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lp-enter {
+    animation: rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    animation-delay: var(--delay, 0ms);
+  }
+  .lp-weave {
+    animation: lp-weave 1.8s cubic-bezier(0.3, 0, 0.2, 1) backwards;
+  }
+  .lp-lay {
+    animation: lp-lay 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.15) 0.75s backwards;
+  }
+  .lp-side {
+    animation: lp-sew-x 0.55s linear backwards;
+  }
+  .lp-side[data-side="top"] {
+    animation-delay: 1.45s;
+  }
+  .lp-side[data-side="right"] {
+    animation-name: lp-sew-y;
+    animation-delay: 2s;
+  }
+  .lp-side[data-side="bottom"] {
+    animation-name: lp-sew-x-back;
+    animation-delay: 2.55s;
+  }
+  .lp-side[data-side="left"] {
+    animation-name: lp-sew-y-back;
+    animation-delay: 3.1s;
+  }
+  .lp-needle {
+    animation: lp-needle 2.2s linear 1.45s backwards;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .lp-thread {
+      animation: lp-sew-y linear both;
+      animation-timeline: view();
+      animation-range: entry 60% exit 10%;
+    }
+    .lp-reveal {
+      animation: rise linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+    .lp-struck {
+      animation: lp-strike linear both;
+      animation-timeline: view();
+      animation-range: cover 20% cover 38%;
+    }
+  }
+}
+
+@keyframes lp-weave {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes lp-lay {
+  from {
+    opacity: 0;
+    transform: translateY(-60px) rotate(7deg) scale(1.06);
+  }
+}
+@keyframes lp-sew-x {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes lp-sew-x-back {
+  from {
+    clip-path: inset(0 0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes lp-sew-y {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes lp-sew-y-back {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes lp-needle {
+  0% {
+    left: 12px;
+    top: 10px;
+    rotate: 0deg;
+  }
+  24% {
+    left: calc(100% - 10px);
+    top: 10px;
+    rotate: 0deg;
+  }
+  27% {
+    left: calc(100% - 10px);
+    top: 10px;
+    rotate: 90deg;
+  }
+  49% {
+    left: calc(100% - 10px);
+    top: calc(100% - 10px);
+    rotate: 90deg;
+  }
+  52% {
+    left: calc(100% - 10px);
+    top: calc(100% - 10px);
+    rotate: 180deg;
+  }
+  74% {
+    left: 10px;
+    top: calc(100% - 10px);
+    rotate: 180deg;
+  }
+  77% {
+    left: 10px;
+    top: calc(100% - 10px);
+    rotate: 270deg;
+  }
+  97% {
+    left: 10px;
+    top: 12px;
+    rotate: 270deg;
+  }
+  100% {
+    left: 12px;
+    top: 10px;
+    rotate: 322deg;
+  }
+}
+@keyframes lp-strike {
+  from {
+    text-decoration-color: transparent;
+  }
+}

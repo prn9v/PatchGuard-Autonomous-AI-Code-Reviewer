@@ -13,7 +13,7 @@ function AlertDialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[oklch(0.15_0.05_258/0.6)] data-[state=open]:animate-in data-[state=open]:fade-in-0" />
       <DialogPrimitive.Content
         data-slot="alert-dialog-content"
         className={cn(
@@ -30,7 +30,7 @@ function AlertDialogTitle({
   className,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title className={cn("font-semibold", className)} {...props} />;
+  return <DialogPrimitive.Title className={cn("text-lg leading-snug font-bold", className)} {...props} />;
 }
 
 function AlertDialogDescription({

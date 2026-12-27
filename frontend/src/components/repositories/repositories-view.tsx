@@ -35,7 +35,7 @@ export function RepositoriesView() {
   const onSearch = useCallback((value: string) => setParams({ search: value }), [setParams]);
 
   return (
-    <div className="grid grid-cols-1 gap-6">
+    <div className="arrive grid grid-cols-1 gap-6">
       <PageHeader
         title="Repositories"
         action={

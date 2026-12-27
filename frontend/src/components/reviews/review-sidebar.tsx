@@ -82,7 +82,7 @@ function Steps({ review, stage }: { review: Review; stage: InvestigationStage })
   const shown = stage === "GENERATING_FIXES" ? "AWAITING_APPROVAL" : stage;
   const current = shown === "COMPLETED" ? STEPS.length : STEPS.findIndex((step) => step.stage === shown);
   return (
-    <ol className="grid gap-3 text-sm">
+    <ol className="text-sm">
       {STEPS.map(({ stage: step, label }, index) => {
         const done = index < current;
         const running = index === current && review.status === "RUNNING";
@@ -92,12 +92,25 @@ function Steps({ review, stage }: { review: Review; stage: InvestigationStage })
           <li
             key={step}
             aria-current={running || waiting ? "step" : undefined}
-            className={cn("flex items-center gap-2.5", !done && !running && !waiting && "text-muted-foreground")}
+            className={cn(
+              "relative flex items-center gap-3 pb-4 last:pb-0",
+              // The thread that joins the steps: sewn as far as the review has come.
+              "not-last:before:absolute not-last:before:top-6 not-last:before:bottom-0 not-last:before:left-[0.6875rem] not-last:before:border-l-2 not-last:before:border-dashed",
+              done ? "not-last:before:border-stitch" : "not-last:before:border-input",
+              (running || waiting) && "font-bold",
+              !done && !running && !waiting && "text-muted-foreground",
+            )}
           >
-            <Icon
-              aria-hidden
-              className={cn("size-4", done && "text-success", running && "text-info motion-safe:animate-spin", waiting && "text-warning")}
-            />
+            <span
+              className={cn(
+                "grid size-6 shrink-0 place-items-center rounded-sm border border-input",
+                done && "border-transparent bg-indigo text-thread",
+                running && "border-info text-info",
+                waiting && "border-transparent bg-primary text-primary-foreground",
+              )}
+            >
+              <Icon aria-hidden className={cn("size-3.5", !done && !running && !waiting && "opacity-0", running && "motion-safe:animate-spin")} />
+            </span>
             {label}
             <span className="sr-only">{done ? "(done)" : running ? "(running)" : waiting ? "(waiting for a person)" : "(not done)"}</span>
           </li>

@@ -3,6 +3,7 @@
 import { MenuIcon } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
+import { Cloth } from "@/components/cloth/cloth";
 import { Nav } from "@/components/layout/nav";
 import { UserMenu } from "@/components/layout/user-menu";
 import { Logo } from "@/components/shared/logo";
@@ -23,17 +24,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
 
-      <aside className="sticky top-0 hidden h-svh flex-col border-r bg-sidebar md:flex">
-        <Link href="/dashboard" className="flex h-14 items-center px-5">
+      <aside className="dark sticky top-0 hidden h-svh flex-col overflow-hidden border-r bg-background text-foreground md:flex">
+        <SidebarCloth />
+        <Link href="/dashboard" className="relative flex h-18 items-center px-5">
           <Logo />
         </Link>
         <Nav />
-        <div className="border-t p-2">
+        <div className="relative border-t bg-background p-2">
           <UserMenu />
         </div>
       </aside>
 
-      <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-background px-3 md:hidden">
+      <header className="dark sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-background px-3 text-foreground md:hidden">
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon" aria-label="Open menu">
@@ -41,11 +43,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Button>
           </SheetTrigger>
           <SheetContent>
-            <SheetTitle className="flex h-14 items-center px-5">
+            <SidebarCloth />
+            <SheetTitle className="relative flex h-14 items-center px-5">
               <Logo />
             </SheetTitle>
             <Nav onNavigate={() => setMenuOpen(false)} />
-            <div className="border-t p-2">
+            <div className="relative border-t bg-background p-2">
               <UserMenu />
             </div>
           </SheetContent>
@@ -53,12 +56,21 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Logo />
       </header>
 
-      <main id="main" className="mx-auto w-full max-w-6xl px-4 py-6 md:px-8 md:py-8">
+      <main id="main" className="mx-auto w-full max-w-[78rem] px-4 py-7 md:px-10 md:py-10">
         <SessionGate>{children}</SessionGate>
       </main>
     </div>
   );
 }
+
+const SidebarCloth = () => (
+  <Cloth
+    seed="patchguard"
+    columns={25}
+    rows={41}
+    className="absolute inset-x-0 bottom-0 h-3/5 w-full text-thread/14 mask-t-from-20%"
+  />
+);
 
 /** Renders pages only for a confirmed session. An expired one goes to sign-in. */
 function SessionGate({ children }: { children: ReactNode }) {

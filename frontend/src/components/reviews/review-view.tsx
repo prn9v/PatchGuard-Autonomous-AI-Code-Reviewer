@@ -2,6 +2,7 @@
 
 import { FileXIcon, RadioIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
+import { Patch } from "@/components/cloth/cloth";
 import { AgentHistory } from "@/components/reviews/agent-history";
 import { ApprovalPanel } from "@/components/reviews/approval-panel";
 import { FindingsPanel } from "@/components/reviews/findings-panel";
@@ -78,15 +79,17 @@ function ReviewDetail({ review }: { review: Review }) {
   const count = (value: number | undefined) => (value === undefined ? "" : ` ${formatCount(value)}`);
 
   return (
-    <div className="grid grid-cols-1 gap-6">
-      <header className="grid gap-3">
+    <div className="arrive grid grid-cols-1 gap-6">
+      <header className="stitch-b flex items-start gap-5 pb-6">
+        <Patch seed={review.commitSha} className="hidden size-24 rounded-md p-2 sm:block" />
+        <div className="grid min-w-0 flex-1 gap-3">
         <p className="text-sm text-muted-foreground">
           <Link href={`/pull-requests/${pullRequest.id}`} className="hover:text-foreground hover:underline">
             {pullRequest.repositoryFullName} #{pullRequest.prNumber}
           </Link>
         </p>
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <h1 className="max-w-3xl min-w-0 text-xl font-semibold tracking-tight text-balance break-words">
+          <h1 className="max-w-3xl min-w-0 font-display text-[1.75rem] leading-tight text-balance break-words">
             {pullRequest.title}
           </h1>
           <ReviewActions review={review} />
@@ -97,6 +100,7 @@ function ReviewDetail({ review }: { review: Review }) {
           <span>
             Investigation of commit <code className="text-xs">{shortSha(review.commitSha)}</code>
           </span>
+        </div>
         </div>
       </header>
 
@@ -115,7 +119,7 @@ function ReviewDetail({ review }: { review: Review }) {
           </div>
         </div>
       )}
-      {review.summary && <p className="max-w-prose text-sm leading-6">{review.summary}</p>}
+      {review.summary && <p className="max-w-prose text-base leading-7">{review.summary}</p>}
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
         <Tabs

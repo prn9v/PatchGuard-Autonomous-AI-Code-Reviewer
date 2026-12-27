@@ -17,8 +17,10 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center px-6 py-12 text-center">
-      <Icon aria-hidden className="size-6 text-muted-foreground" />
-      <p className="mt-3 text-sm font-medium">{title}</p>
+      <span className="grid size-14 -rotate-3 place-items-center rounded-md border-[1.5px] border-dashed border-input bg-muted">
+        <Icon aria-hidden className="size-6 text-muted-foreground" />
+      </span>
+      <p className="mt-4 text-base font-bold">{title}</p>
       <p className="mt-1 max-w-sm text-sm text-pretty text-muted-foreground">{children}</p>
       {action && <div className="mt-4">{action}</div>}
     </div>
@@ -29,7 +31,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   return (
     <div role="alert" className="flex flex-col items-center px-6 py-12 text-center">
       <TriangleAlertIcon aria-hidden className="size-6 text-destructive" />
-      <p className="mt-3 text-sm font-medium">This could not be loaded</p>
+      <p className="mt-3 text-base font-bold">This could not be loaded</p>
       <p className="mt-1 max-w-sm text-sm text-pretty text-muted-foreground">
         {toApiError(error).message}
       </p>

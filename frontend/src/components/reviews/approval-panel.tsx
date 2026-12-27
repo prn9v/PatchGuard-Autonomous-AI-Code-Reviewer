@@ -96,10 +96,10 @@ function OpenRequest({
 
   return (
     <>
-      <Card>
+      <Card className="dark sewn relative overflow-hidden p-2 shadow-none">
         <CardHeader>
           <div>
-            <CardTitle>This review waits for your decision</CardTitle>
+            <CardTitle className="font-display text-xl">This review waits for your decision</CardTitle>
             <CardDescription>
               Nothing is on GitHub yet. Check the findings below and the text under Publication. Without a decision, it closes unpublished on{" "}
               <time dateTime={request.expiresAt}>{formatDateTime(request.expiresAt)}</time>.

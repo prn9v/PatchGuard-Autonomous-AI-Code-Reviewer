@@ -71,7 +71,7 @@ function Patch({ reviewId, patch, open }: { reviewId: string; patch: SuggestedPa
       <article aria-label={`Fix for ${patch.findingTitle}`}>
         <header className="grid gap-2 px-5 py-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <h3 className="min-w-0 text-sm font-semibold break-words">{patch.findingTitle}</h3>
+            <h3 className="min-w-0 text-base font-bold break-words">{patch.findingTitle}</h3>
             <Badge variant={status.variant}>{status.label}</Badge>
           </div>
           <code className="text-xs break-all text-muted-foreground">

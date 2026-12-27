@@ -24,7 +24,7 @@ export function LoginForm() {
       className="grid gap-4"
       onSubmit={handleSubmit((values) => login.mutate(values))}
     >
-      <h1 className="text-lg font-semibold">Sign in</h1>
+      <h1 className="mb-2 font-display text-3xl leading-tight">Sign in</h1>
       {login.error && <FormError message={login.error.message} />}
       <FormField
         id="email"
@@ -42,7 +42,7 @@ export function LoginForm() {
         error={formState.errors.password?.message}
         {...register("password")}
       />
-      <Button type="submit" disabled={login.isPending}>
+      <Button type="submit" size="lg" className="mt-1" disabled={login.isPending}>
         {login.isPending ? "Signing in…" : "Sign in"}
       </Button>
       <p className="text-center text-sm text-muted-foreground">
