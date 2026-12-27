@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { ParsedHunk } from '../state/investigation.types';
+import { showHidden } from './hidden-text';
 import type { SourceFile } from './repository-reader';
 
 /** Rough but provider-independent. Code averages a little under four characters per token. */
@@ -37,11 +38,12 @@ export class ContextBuilder {
       this.omitted.push(title);
       return false;
     }
-    let body = content;
-    if (content.length > available) {
-      body = `${content.slice(0, content.lastIndexOf('\n', available))}\n[… shortened]`;
+    const shown = showHidden(content);
+    let body = shown;
+    if (shown.length > available) {
+      body = `${shown.slice(0, shown.lastIndexOf('\n', available))}\n[… shortened]`;
     }
-    const safeTitle = title.replace(/[\r\n"<>]/g, ' ');
+    const safeTitle = showHidden(title).replace(/[\r\n"<>]/g, ' ');
     const block = `<${this.marker} source="${safeTitle}">\n${body}\n</${this.marker}>`;
     this.parts.push(block);
     this.remaining -= estimateTokens(block);

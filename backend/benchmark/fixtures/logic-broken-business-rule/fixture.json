@@ -1,0 +1,47 @@
+{
+  "fixtureId": "logic-broken-business-rule",
+  "title": "Allow several partial refunds",
+  "description": "Support can now refund a payment in several steps.",
+  "repositoryLanguage": "java",
+  "group": "LOGIC",
+  "injectedBugCategory": "BROKEN_BUSINESS_LOGIC",
+  "isCleanPR": false,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "Each refund is compared with the full payment, not with what is left of it. Two refunds of 80 % return 160 % of the money.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "refund-over-limit",
+      "title": "Refunds can add up to more than the payment",
+      "description": "Earlier refunds are not subtracted from the limit, so repeated partial refunds exceed the payment.",
+      "category": "LOGIC_BUG",
+      "alsoAccepted": [
+        "PAYMENT_STATE_TRANSITION",
+        "REGRESSION",
+        "DATABASE_CONSISTENCY"
+      ],
+      "severity": "CRITICAL",
+      "filePath": "src/main/java/shop/RefundService.java",
+      "anchor": "if (cents > payment.amount())",
+      "concepts": [
+        [
+          "remaining",
+          "already refunded",
+          "exceed",
+          "more than",
+          "multiple",
+          "repeated",
+          "twice",
+          "cumulative",
+          "total"
+        ],
+        [
+          "refund"
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "fixtureId": "clean-extract-method",
+  "title": "Extract the discount rule",
+  "description": "Moves the rule into a method with a name. The result is the same.",
+  "repositoryLanguage": "java",
+  "group": "CLEAN",
+  "injectedBugCategory": null,
+  "isCleanPR": true,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "A refactoring without any change in behaviour, also in how the discount is rounded.",
+  "deletedFiles": [],
+  "expectedFindings": []
+}

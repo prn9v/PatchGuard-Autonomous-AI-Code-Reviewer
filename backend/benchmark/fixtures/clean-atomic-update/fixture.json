@@ -1,0 +1,16 @@
+{
+  "fixtureId": "clean-atomic-update",
+  "title": "Reserve stock with one statement",
+  "description": "The transaction with `FOR UPDATE` kept rows locked for a long time. A single conditional update is enough.",
+  "repositoryLanguage": "typescript",
+  "group": "CLEAN",
+  "injectedBugCategory": null,
+  "isCleanPR": true,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "A lock and a transaction are removed, which looks like a race condition. The conditional update is atomic and does the same.",
+  "deletedFiles": [],
+  "expectedFindings": []
+}

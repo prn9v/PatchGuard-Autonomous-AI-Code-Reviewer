@@ -8,6 +8,8 @@ import { AppModule } from '../../src/app.module';
 import { configureApp, setupSwagger } from '../../src/app.setup';
 import { AuthService } from '../../src/modules/auth/auth.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
+import { RedisService } from '../../src/redis/redis.service';
+import { EVALUATION_QUEUE } from '../../src/shared/constants/evaluations';
 import { REVIEW_QUEUE } from '../../src/shared/constants/reviews';
 import { WEBHOOK_QUEUE } from '../../src/shared/constants/webhooks';
 import { signWebhookBody } from '../../src/shared/utils/webhook-signature';
@@ -60,17 +62,30 @@ export class TestApp {
 
   async reset(): Promise<void> {
     this.github.reset();
+    await this.clearRedis();
     await this.prisma.$transaction([
       this.prisma.webhookEvent.deleteMany(),
       this.prisma.repository.deleteMany(),
       this.prisma.githubInstallation.deleteMany(),
       this.prisma.user.deleteMany(),
+      this.prisma.evaluationRun.deleteMany(),
+      this.prisma.lLMUsageLog.deleteMany(),
+      this.prisma.systemMetric.deleteMany(),
     ]);
+  }
+
+  /** Rate limits and cached numbers are shared between test files. */
+  private async clearRedis(): Promise<void> {
+    const { client } = this.app.get(RedisService);
+    const prefix = process.env.QUEUE_PREFIX;
+    const keys = [...(await client.keys(`${prefix}:throttle:*`)), ...(await client.keys(`${prefix}:cache:*`))];
+    if (keys.length > 0) await client.del(keys);
   }
 
   async close(): Promise<void> {
     await this.queue.obliterate({ force: true });
     await this.reviewQueue.obliterate({ force: true });
+    await this.app.get<Queue>(getQueueToken(EVALUATION_QUEUE)).obliterate({ force: true });
     await this.app.close();
     await this.github.stop();
   }

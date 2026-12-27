@@ -1,0 +1,16 @@
+{
+  "fixtureId": "clean-guard-on-router",
+  "title": "Require a session once for all invoice routes",
+  "description": "Every route had the same guard. It now sits on the router, so a new route cannot forget it.",
+  "repositoryLanguage": "typescript",
+  "group": "CLEAN",
+  "injectedBugCategory": null,
+  "isCleanPR": true,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "`requireAuth` disappears from each route, but `router.use` applies it to all of them. A reviewer that only looks at the removed lines reports a missing guard.",
+  "deletedFiles": [],
+  "expectedFindings": []
+}

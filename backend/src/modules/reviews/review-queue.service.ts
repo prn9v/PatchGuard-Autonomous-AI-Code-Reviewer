@@ -1,6 +1,7 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Queue } from 'bullmq';
+import { traceData } from '../../common/logging/request-context';
 import type { AppConfig } from '../../config/configuration';
 import { APP_CONFIG } from '../../shared/constants/injection-tokens';
 import {
@@ -18,6 +19,7 @@ export interface ReviewJobData {
   reviewId: string;
   /** How often the job already waited for GitHub's request limit. */
   rateLimitWaits?: number;
+  requestId?: string;
 }
 
 @Injectable()
@@ -56,7 +58,7 @@ export class ReviewQueueService {
     }
     await this.queue.add(
       INVESTIGATE_JOB,
-      { reviewId },
+      { reviewId, ...traceData() },
       {
         jobId: reviewId,
         attempts: REVIEW_JOB_ATTEMPTS,

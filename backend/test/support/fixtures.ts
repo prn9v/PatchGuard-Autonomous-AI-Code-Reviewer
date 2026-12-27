@@ -35,7 +35,7 @@ export function pullRequest(
     state: 'open',
     merged: false,
     html_url: `https://github.com/${repo.full_name}/pull/${number}`,
-    user: { login: 'octo-dev', avatar_url: 'https://avatars.example/1' },
+    user: { login: 'octo-dev', avatar_url: 'https://avatars.githubusercontent.com/u/1' },
     head: { ref: `feature-${number}`, sha: sha('a') },
     base: { ref: 'main', sha: sha('0'), repo },
     additions: 12,

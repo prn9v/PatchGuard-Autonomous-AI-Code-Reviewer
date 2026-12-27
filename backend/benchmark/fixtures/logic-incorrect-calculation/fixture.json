@@ -1,0 +1,46 @@
+{
+  "fixtureId": "logic-incorrect-calculation",
+  "title": "Apply the campaign discount per line",
+  "description": "The discount has to appear on each line of the invoice, not only in the total.",
+  "repositoryLanguage": "python",
+  "group": "LOGIC",
+  "injectedBugCategory": "INCORRECT_CALCULATION",
+  "isCleanPR": false,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "Campaigns hold whole percentages, but the new formula treats the value as a fraction. 15 % off becomes -1400 % of the price.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "percent-as-fraction",
+      "title": "The discount is used as a fraction, but it is a percentage",
+      "description": "discount_for returns 15 for 15 %, and 1 - 15 makes the line total negative.",
+      "category": "LOGIC_BUG",
+      "alsoAccepted": [
+        "REGRESSION",
+        "API_CONTRACT",
+        "PAYMENT_STATE_TRANSITION"
+      ],
+      "severity": "CRITICAL",
+      "filePath": "billing/invoice.py",
+      "anchor": "(1 - discount)",
+      "concepts": [
+        [
+          "percent",
+          "fraction",
+          "/ 100",
+          "divid",
+          "negative",
+          "15"
+        ],
+        [
+          "discount",
+          "total",
+          "price"
+        ]
+      ]
+    }
+  ]
+}

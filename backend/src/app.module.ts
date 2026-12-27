@@ -7,12 +7,15 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
 import { createValidationPipe } from './common/pipes/validation.pipe';
+import { RedisThrottlerStorage } from './common/guards/redis-throttler.storage';
 import { THROTTLERS } from './common/guards/throttling';
 import { AppConfigModule } from './config/config.module';
 import type { AppConfig } from './config/configuration';
 import { AiModule } from './modules/ai/ai.module';
+import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { ApprovalsModule } from './modules/approvals/approvals.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { EvaluationModule } from './modules/evaluation/evaluation.module';
 import { GithubModule } from './modules/github/github.module';
 import { HealthModule } from './modules/health/health.module';
 import { PullRequestsModule } from './modules/pull-requests/pull-requests.module';
@@ -22,6 +25,7 @@ import { UsersModule } from './modules/users/users.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
+import { RedisService } from './redis/redis.service';
 import { APP_CONFIG } from './shared/constants/injection-tokens';
 
 @Module({
@@ -29,7 +33,13 @@ import { APP_CONFIG } from './shared/constants/injection-tokens';
     AppConfigModule,
     PrismaModule,
     RedisModule,
-    ThrottlerModule.forRoot(THROTTLERS),
+    ThrottlerModule.forRootAsync({
+      inject: [RedisService, APP_CONFIG],
+      useFactory: (redis: RedisService, config: AppConfig) => ({
+        throttlers: THROTTLERS,
+        storage: new RedisThrottlerStorage(redis, config),
+      }),
+    }),
     BullModule.forRootAsync({
       inject: [APP_CONFIG],
       useFactory: (config: AppConfig) => ({
@@ -45,6 +55,8 @@ import { APP_CONFIG } from './shared/constants/injection-tokens';
     ReviewsModule,
     AiModule,
     ApprovalsModule,
+    EvaluationModule,
+    AnalyticsModule,
     WebhooksModule,
     HealthModule,
   ],

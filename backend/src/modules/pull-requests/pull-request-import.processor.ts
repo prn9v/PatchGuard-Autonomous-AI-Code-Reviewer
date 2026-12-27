@@ -1,6 +1,7 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, OnApplicationBootstrap } from '@nestjs/common';
-import type { Queue } from 'bullmq';
+import type { Job, Queue } from 'bullmq';
+import { runJobInContext } from '../../common/logging/request-context';
 import type { AppConfig } from '../../config/configuration';
 import { APP_CONFIG } from '../../shared/constants/injection-tokens';
 import { IMPORT_PULL_REQUESTS_JOB, PULL_REQUEST_IMPORT_QUEUE } from '../../shared/constants/pull-requests';
@@ -27,8 +28,8 @@ export class PullRequestImportProcessor extends WorkerHost implements OnApplicat
     );
   }
 
-  async process(): Promise<void> {
-    await this.imports.importAll();
+  async process(job: Job<{ requestId?: string }>): Promise<void> {
+    await runJobInContext(job, () => this.imports.importAll());
   }
 
   private async schedule(): Promise<void> {

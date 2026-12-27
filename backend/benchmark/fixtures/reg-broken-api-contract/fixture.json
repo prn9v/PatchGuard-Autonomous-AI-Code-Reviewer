@@ -1,0 +1,47 @@
+{
+  "fixtureId": "reg-broken-api-contract",
+  "title": "Use shorter names in the paging response",
+  "description": "`nextCursor` is long and we only have one cursor.",
+  "repositoryLanguage": "typescript",
+  "group": "REGRESSION",
+  "injectedBugCategory": "BROKEN_API_CONTRACT",
+  "isCleanPR": false,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "The client in `src/client/load-all.ts` still reads `nextCursor`. It is now undefined, so the client stops after the first page without an error.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "renamed-response-field",
+      "title": "Renaming nextCursor breaks the client",
+      "description": "loadAll still reads nextCursor, so it stops after the first page.",
+      "category": "API_CONTRACT",
+      "alsoAccepted": [
+        "REGRESSION",
+        "LOGIC_BUG"
+      ],
+      "severity": "HIGH",
+      "filePath": "src/api/messages.ts",
+      "anchor": "return { items, cursor:",
+      "concepts": [
+        [
+          "nextcursor",
+          "renam",
+          "contract",
+          "field"
+        ],
+        [
+          "client",
+          "consumer",
+          "caller",
+          "loadall",
+          "load-all",
+          "page",
+          "break"
+        ]
+      ]
+    }
+  ]
+}

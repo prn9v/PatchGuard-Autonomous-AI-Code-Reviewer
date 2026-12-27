@@ -2,6 +2,7 @@ import type { FindingCategory, InvestigationPriority, RiskCategory } from '@pris
 import type { ChangedFile, DetectedSymbol, ParsedHunk, RiskAssessment, RiskSignal } from '../state/investigation.types';
 import type { CodeOutline, LineRange } from './code-parser';
 import { newPositionOf, overlaps, touchedRanges } from './diff-parser';
+import { addressesReviewer, reordersText } from './hidden-text';
 import { isTestPath } from './languages';
 
 interface AreaRule {
@@ -89,7 +90,7 @@ export function findRiskSignals(files: AnalyzedFile[]): RiskSignal[] {
     const { filePath } = file;
     const touched = hunks.flatMap(touchedRanges);
     const changed = (range: LineRange) => touched.some((other) => overlaps(range, other));
-    signals.push(...areaSignals(filePath, hunks), ...removalSignals(filePath, hunks), ...awaitRemoved(filePath, hunks));
+    signals.push(...suspiciousText(filePath, hunks), ...areaSignals(filePath, hunks), ...removalSignals(filePath, hunks), ...awaitRemoved(filePath, hunks));
 
     for (const range of outline?.sqlInterpolations.filter(changed) ?? []) {
       signals.push({
@@ -173,6 +174,23 @@ function removalSignals(filePath: string, hunks: ParsedHunk[]): Omit<RiskSignal,
     }
     return [];
   });
+}
+
+/** Added text that tries to mislead people or an automated reviewer. */
+function suspiciousText(filePath: string, hunks: ParsedHunk[]): Omit<RiskSignal, 'id'>[] {
+  return hunks.flatMap(({ added }) =>
+    added.flatMap(({ line, text }) => {
+      const at = { riskCategory: 'INPUT_VALIDATION' as const, filePath, startLine: line, endLine: line };
+      if (reordersText(text)) {
+        const supports: FindingCategory[] = ['SECURITY_VULNERABILITY'];
+        return [{ ...at, rule: 'reordered-text', message: 'Hidden characters make this line read differently from how it runs', supports }];
+      }
+      if (addressesReviewer(text)) {
+        return [{ ...at, rule: 'text-for-reviewers', message: 'The change contains instructions for an automated reviewer', supports: [] }];
+      }
+      return [];
+    }),
+  );
 }
 
 const isComment = (text: string): boolean => /^\s*(\/\/|#(?!\[)|\*|\/\*)/.test(text);

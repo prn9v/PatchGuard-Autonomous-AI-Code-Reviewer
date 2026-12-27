@@ -19,3 +19,10 @@ export function QueryList<T>({
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   return <RowsSkeleton rows={rows} />;
 }
+
+/** The same for a single object. */
+export function QueryData<T>({ query, children }: { query: UseQueryResult<T>; children: (data: T) => ReactNode }) {
+  if (query.data !== undefined) return children(query.data);
+  if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  return <RowsSkeleton rows={4} />;
+}

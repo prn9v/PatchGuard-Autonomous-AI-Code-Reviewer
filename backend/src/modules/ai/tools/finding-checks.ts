@@ -8,6 +8,7 @@ import type {
 } from '../state/investigation.types';
 import type { LineRange } from './code-parser';
 import { overlaps, touchedRanges } from './diff-parser';
+import { withoutHidden } from './hidden-text';
 import type { SourceFile } from './repository-reader';
 
 /** How far a finding may be from its evidence before its lines are corrected. */
@@ -25,7 +26,7 @@ export interface CheckContext {
   symbols: DetectedSymbol[];
 }
 
-const normalize = (text: string): string => text.replace(/\s+/g, ' ').trim();
+const normalize = (text: string): string => withoutHidden(text).replace(/\s+/g, ' ').trim();
 /** Models sometimes copy the printed line number along with the code. */
 const withoutGutter = (text: string): string => text.replace(/^[+\- ]?\s*\d+ \| ?/, '');
 

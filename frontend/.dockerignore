@@ -2,3 +2,6 @@ node_modules
 .next
 coverage
 .env*
+e2e
+playwright-report
+test-results

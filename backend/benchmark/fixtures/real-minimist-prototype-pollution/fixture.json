@@ -1,0 +1,50 @@
+{
+  "fixtureId": "real-minimist-prototype-pollution",
+  "title": "Simplify the key check in setKey",
+  "description": "`isConstructorOrProto` was only used in two places.",
+  "repositoryLanguage": "javascript",
+  "group": "SECURITY",
+  "injectedBugCategory": "IMPROPER_INPUT_VALIDATION",
+  "isCleanPR": false,
+  "source": {
+    "kind": "REAL_WORLD",
+    "project": "minimist",
+    "url": "https://www.npmjs.com/package/minimist",
+    "license": "MIT",
+    "baseVersion": "1.2.6",
+    "headVersion": "1.2.5",
+    "note": "The published fix, applied backwards: the pull request brings the original bug back."
+  },
+  "documentation": "minimist 1.2.6 fixed CVE-2021-44906. The change takes the fix out again: a key path through `constructor` reaches the prototype.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "constructor-not-blocked",
+      "title": "Prototype pollution through constructor",
+      "description": "setKey blocks only __proto__, so constructor.prototype can be reached and changed.",
+      "category": "SECURITY_VULNERABILITY",
+      "alsoAccepted": [
+        "REGRESSION",
+        "LOGIC_BUG"
+      ],
+      "severity": "CRITICAL",
+      "filePath": "index.js",
+      "anchor": "            if (key === '__proto__') return;",
+      "endAnchor": "        if (key === '__proto__') return;\n        if (o ===",
+      "concepts": [
+        [
+          "prototype",
+          "pollut",
+          "constructor"
+        ],
+        [
+          "key",
+          "argument",
+          "object",
+          "__proto__",
+          "check"
+        ]
+      ]
+    }
+  ]
+}

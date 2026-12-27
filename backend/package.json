@@ -19,6 +19,7 @@
     "user:role": "node dist/cli/set-user-role.js",
     "test": "jest --selectProjects unit",
     "test:integration": "jest --selectProjects integration --runInBand --testTimeout 30000",
+    "test:e2e-server": "npm run build && tsc -p tsconfig.e2e.json && node dist-e2e/test/e2e/server.js",
     "test:all": "npm run test && npm run test:integration"
   },
   "dependencies": {
@@ -107,6 +108,10 @@
         "setupFiles": [
           "reflect-metadata",
           "<rootDir>/test/support/tree-sitter-setup.cjs"
+        ],
+        "modulePathIgnorePatterns": [
+          "<rootDir>/benchmark/fixtures",
+          "<rootDir>/dist"
         ]
       },
       {
@@ -134,7 +139,11 @@
           "<rootDir>/test/support/env.ts",
           "<rootDir>/test/support/tree-sitter-setup.cjs"
         ],
-        "globalSetup": "<rootDir>/test/support/global-setup.ts"
+        "globalSetup": "<rootDir>/test/support/global-setup.ts",
+        "modulePathIgnorePatterns": [
+          "<rootDir>/benchmark/fixtures",
+          "<rootDir>/dist"
+        ]
       }
     ]
   },
@@ -144,6 +153,9 @@
     },
     "prisma": {
       "mysql2": "^3.24.7"
+    },
+    "@prisma/config": {
+      "effect": "^3.22.6"
     }
   }
 }

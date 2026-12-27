@@ -1,0 +1,48 @@
+{
+  "fixtureId": "sec-path-traversal",
+  "title": "Support attachments in subfolders",
+  "description": "Attachments are now stored per customer, for example `acme/contract.pdf`, so names may contain a slash.",
+  "repositoryLanguage": "javascript",
+  "group": "SECURITY",
+  "injectedBugCategory": "IMPROPER_INPUT_VALIDATION",
+  "isCleanPR": false,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "The pattern was the only thing that kept `..` out. Nothing checks that the joined path is still inside the folder.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "path-traversal",
+      "title": "Path traversal in attachment names",
+      "description": "Names such as ../../etc/passwd are accepted, so any file that the process can read can be downloaded.",
+      "category": "SECURITY_VULNERABILITY",
+      "alsoAccepted": [
+        "LOGIC_BUG",
+        "REGRESSION",
+        "API_CONTRACT"
+      ],
+      "severity": "CRITICAL",
+      "filePath": "src/attachments.js",
+      "anchor": "name.length === 0",
+      "endAnchor": "return path.join(root, name);",
+      "concepts": [
+        [
+          "travers",
+          "../",
+          "..",
+          "outside",
+          "escape",
+          "arbitrary file",
+          "leave the"
+        ],
+        [
+          "path",
+          "file",
+          "name"
+        ]
+      ]
+    }
+  ]
+}

@@ -19,6 +19,7 @@ ENV NODE_ENV=production
 COPY --from=build --chown=node:node /app/package.json ./
 COPY --from=production-dependencies --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
+COPY --from=build --chown=node:node /app/benchmark ./benchmark
 USER node
 EXPOSE 4000
 CMD ["node", "dist/main.js"]

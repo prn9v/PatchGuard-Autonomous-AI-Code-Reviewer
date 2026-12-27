@@ -1,0 +1,21 @@
+{
+  "fixtureId": "real-forwarded-parser",
+  "title": "Parse X-Forwarded-For without a regular expression",
+  "description": "The pattern was slow for long headers. A small loop does the same work.",
+  "repositoryLanguage": "javascript",
+  "group": "CLEAN",
+  "injectedBugCategory": null,
+  "isCleanPR": true,
+  "source": {
+    "kind": "REAL_WORLD",
+    "project": "forwarded",
+    "url": "https://www.npmjs.com/package/forwarded",
+    "license": "MIT",
+    "baseVersion": "0.1.0",
+    "headVersion": "0.1.2",
+    "note": "The change between two published versions."
+  },
+  "documentation": "A real improvement from forwarded 0.1.2, which fixed a slow regular expression. The hand-written parser returns the same addresses in the same order.",
+  "deletedFiles": [],
+  "expectedFindings": []
+}

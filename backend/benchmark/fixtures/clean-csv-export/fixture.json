@@ -1,0 +1,16 @@
+{
+  "fixtureId": "clean-csv-export",
+  "title": "Export contacts as CSV",
+  "description": "Adds an export for the address book. Values are quoted, and formulas are defused.",
+  "repositoryLanguage": "typescript",
+  "group": "CLEAN",
+  "injectedBugCategory": null,
+  "isCleanPR": true,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "A new feature that is correct: quotes are doubled, and cells that a spreadsheet would run as a formula get a leading apostrophe.",
+  "deletedFiles": [],
+  "expectedFindings": []
+}

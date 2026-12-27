@@ -81,7 +81,7 @@ An accepted finding is `CONFIRMED` only when a static rule supports it too. Othe
 | `AI_MAX_CONTEXT_TOKENS` | 24000 | Estimated code tokens per request |
 | `AI_MAX_TOKENS_PER_REVIEW` | 600000 | Remaining tasks are skipped after this |
 
-Docker Compose passes on only the first three. Add others to the backend service in `docker-compose.yml` if you change them.
+`GEMINI_INPUT_PRICE` and `GEMINI_OUTPUT_PRICE` are for [cost estimates](evaluation.md#analytics). Docker Compose passes on only these two and the first three above. Add others to the backend service in `docker-compose.yml` if you change them.
 
 When you add a key to an installation that already has pending reviews, all of them are queued within a minute, and that uses tokens.
 
@@ -90,6 +90,7 @@ When you add a key to an installation that already has pending reviews, all of t
 - Code goes into prompts between markers with a random name, and the instructions say to treat it as data.
 - A model answer can never run anything. It only fills a validated structure, and evidence is checked against the repository.
 - Files that hold secrets (`.env`, private keys, credential files) are never read. Credentials that look like known tokens are replaced by `[REDACTED]` before code reaches Gemini or a checkpoint. This is a safety net, not a guarantee.
+- Hidden characters, such as zero-width ones, are made visible. [security.md](security.md) explains the protection against hidden instructions.
 - Only relevant sections are sent, never the whole repository.
 - The key stays in the backend, and error messages shown to people contain no internals.
 
@@ -101,6 +102,7 @@ When you add a key to an installation that already has pending reviews, all of t
 | `InvestigationTask` | What to check, why, where, risk category, priority, status and round |
 | `Finding` | Severity, category, place, explanation, evidence, impact, fix, confidence, and the critic's decision |
 | `AgentExecutionLog` | One row per agent run: summaries, time, tokens, model |
+| `LLMUsageLog` | One row per Gemini request: agent, model, tokens, estimated cost and time |
 | `InvestigationHistory` | Numbered events. The live stream reads them from here |
 
 LangGraph checkpoints are separate, in the PostgreSQL schema `langgraph`. The backend creates it on first use, so the database user needs the `CREATE` permission on the database. If PostgreSQL is not available, a review fails or is retried; it never falls back to memory. Checkpoints of completed reviews are removed within minutes, others after 7 days.

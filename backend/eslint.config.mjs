@@ -2,7 +2,7 @@ import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist/**', 'coverage/**', 'eslint.config.mjs', 'test/support/*.cjs'] },
+  { ignores: ['dist/**', 'dist-e2e/**', 'coverage/**', 'eslint.config.mjs', 'test/support/*.cjs'] },
   eslint.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
   {

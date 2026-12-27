@@ -1,0 +1,44 @@
+{
+  "fixtureId": "reg-incorrect-state-transition",
+  "title": "Let support cancel orders that are being packed",
+  "description": "Cancelling should also work while an order is being packed.",
+  "repositoryLanguage": "typescript",
+  "group": "REGRESSION",
+  "injectedBugCategory": "INCORRECT_STATE_TRANSITION",
+  "isCleanPR": false,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "The shortcut allows cancelling from every status, also from `shipped`. Only `packing` should have been added.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "cancel-after-shipping",
+      "title": "Shipped orders can be cancelled",
+      "description": "canMove returns true for cancelled from any status, including shipped.",
+      "category": "LOGIC_BUG",
+      "alsoAccepted": [
+        "REGRESSION",
+        "PAYMENT_STATE_TRANSITION",
+        "DATABASE_CONSISTENCY"
+      ],
+      "severity": "HIGH",
+      "filePath": "src/order-state.ts",
+      "anchor": "if (to === 'cancelled') return true;",
+      "concepts": [
+        [
+          "shipped",
+          "any status",
+          "any state",
+          "every status",
+          "every state",
+          "terminal"
+        ],
+        [
+          "cancel"
+        ]
+      ]
+    }
+  ]
+}

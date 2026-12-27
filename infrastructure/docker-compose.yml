@@ -70,12 +70,16 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-}
       GEMINI_REQUESTS_PER_MINUTE: ${GEMINI_REQUESTS_PER_MINUTE:-0}
+      GEMINI_INPUT_PRICE: ${GEMINI_INPUT_PRICE:-}
+      GEMINI_OUTPUT_PRICE: ${GEMINI_OUTPUT_PRICE:-}
       # Without a token the API works, but tests nothing.
       SANDBOX_URL: ${SANDBOX_TOKEN:+http://sandbox:4100}
       SANDBOX_TOKEN: ${SANDBOX_TOKEN:-}
       APPROVAL_TIMEOUT_HOURS: ${APPROVAL_TIMEOUT_HOURS:-168}
       PUBLISH_MIN_CONFIDENCE: ${PUBLISH_MIN_CONFIDENCE:-0.5}
     networks: [default, sandbox-control]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     ports:
       - "127.0.0.1:4000:4000"
     depends_on:
@@ -95,6 +99,8 @@ services:
     restart: unless-stopped
     environment:
       API_URL: http://backend:4000
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

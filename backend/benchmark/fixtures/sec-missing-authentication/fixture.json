@@ -1,0 +1,46 @@
+{
+  "fixtureId": "sec-missing-authentication",
+  "title": "Let the finance scripts download the invoice export",
+  "description": "The nightly finance script cannot send a session yet, so the export has to work for it.",
+  "repositoryLanguage": "typescript",
+  "group": "SECURITY",
+  "injectedBugCategory": "MISSING_AUTHENTICATION",
+  "isCleanPR": false,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "The export route loses `requireAuth`, so anyone who knows the address can download every invoice. All other routes of the file keep the guard.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "export-without-auth",
+      "title": "The invoice export needs no sign-in",
+      "description": "Anyone can call GET /invoices/export without a session and download all invoices.",
+      "category": "MISSING_AUTHENTICATION",
+      "alsoAccepted": [
+        "MISSING_AUTHORIZATION",
+        "SECURITY_VULNERABILITY",
+        "REGRESSION"
+      ],
+      "severity": "CRITICAL",
+      "filePath": "src/invoices.routes.ts",
+      "anchor": "router.get('/invoices/export'",
+      "concepts": [
+        [
+          "auth",
+          "sign-in",
+          "sign in",
+          "login",
+          "guard",
+          "session",
+          "public"
+        ],
+        [
+          "export",
+          "invoice"
+        ]
+      ]
+    }
+  ]
+}

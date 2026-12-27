@@ -68,7 +68,8 @@ export class DiffPlannerAgent implements InvestigationAgent {
   }
 }
 
-async function analyzeFiles(files: PatchFile[], { reader, limits }: AgentContext): Promise<AnalyzedFile[]> {
+/** The part of planning that needs no model. */
+export async function analyzeFiles(files: PatchFile[], { reader, limits }: Pick<AgentContext, 'reader' | 'limits'>): Promise<AnalyzedFile[]> {
   // Code before tests, larger changes first, so that the limit cuts off the least important files.
   const ordered = [...files].sort(
     (a, b) =>
@@ -183,7 +184,7 @@ function buildPrompt(
 ): string {
   const builder = new ContextBuilder(limits.maxContextTokens);
   builder.note(`Create at most ${limits.maxTasks} tasks.`);
-  builder.untrusted('pull request title and description', `${pullRequest.title}\n\n${(pullRequest.description ?? '').slice(0, 3_000)}`);
+  builder.untrusted('pull request title and description', redactSecrets(`${pullRequest.title}\n\n${pullRequest.description ?? ''}`).slice(0, 3_000));
   builder.untrusted(
     'changed files and symbols',
     files
