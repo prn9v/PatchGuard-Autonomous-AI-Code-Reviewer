@@ -35,7 +35,8 @@ describe('Authentication (integration)', () => {
       .post('/api/auth/login')
       .send({ email: 'nobody@example.com', password: 'wrong' })
       .expect(401);
-    expect(wrong.body).toEqual(unknown.body);
+    const withoutId = ({ body }: { body: { error: object } }) => ({ ...body.error, requestId: undefined });
+    expect(withoutId(wrong)).toEqual(withoutId(unknown));
   });
 
   it('rejects a duplicate email', () =>
@@ -73,7 +74,7 @@ describe('Authentication (integration)', () => {
 
   it('serves health and the OpenAPI document', async () => {
     const health = await t.http().get('/api/health').expect(200);
-    expect(health.body.data).toEqual({ status: 'ok', checks: { database: 'up', redis: 'up' } });
+    expect(health.body.data).toEqual({ status: 'ok', checks: { database: 'up', redis: 'up', workers: 'up' } });
     const docs = await t.http().get('/api/docs-json').expect(200);
     expect(Object.keys(docs.body.paths)).toEqual(
       expect.arrayContaining(['/api/auth/login', '/api/pull-requests/{id}/files', '/api/webhooks/github']),
