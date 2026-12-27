@@ -47,7 +47,7 @@ export class InstallationsService {
     for (const repository of repositories) {
       await this.upsertRepository(installationId, repository, reactivate.includes(repository.id));
     }
-    this.logger.log(`Installation ${installationId}: synced ${repositories.length} repositories`);
+    this.logger.debug(`Installation ${installationId}: synced ${repositories.length} repositories`);
   }
 
   /**

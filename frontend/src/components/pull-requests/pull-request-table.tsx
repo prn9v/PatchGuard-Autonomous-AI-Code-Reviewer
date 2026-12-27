@@ -1,5 +1,6 @@
 import { ArrowRightIcon } from "lucide-react";
 import Link from "next/link";
+import { Patch } from "@/components/cloth/cloth";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { PullRequestStatusBadge, ReviewStatusBadge } from "@/components/shared/status-badges";
 import { Avatar } from "@/components/ui/avatar";
@@ -43,17 +44,22 @@ export function PullRequestTable({ pullRequests }: { pullRequests: PullRequest[]
       <TableBody>
         {pullRequests.map((pullRequest) => (
           <TableRow key={pullRequest.id}>
-            <TableCell className="max-w-72 min-w-56">
-              <Link
-                href={`/pull-requests/${pullRequest.id}`}
-                className="block truncate rounded-sm font-medium outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                title={pullRequest.title}
-              >
-                {pullRequest.title}
-              </Link>
-              <span className="block truncate text-xs text-muted-foreground">
-                {pullRequest.repository.fullName} #{pullRequest.prNumber}
-              </span>
+            <TableCell className="max-w-88 min-w-64">
+              <div className="flex items-center gap-3.5">
+                <Patch seed={pullRequest.id} />
+                <div className="min-w-0">
+                  <Link
+                    href={`/pull-requests/${pullRequest.id}`}
+                    className="block truncate rounded-sm font-bold outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    title={pullRequest.title}
+                  >
+                    {pullRequest.title}
+                  </Link>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {pullRequest.repository.fullName} #{pullRequest.prNumber}
+                  </span>
+                </div>
+              </div>
             </TableCell>
             <TableCell>
               <span className="flex items-center gap-2 whitespace-nowrap">

@@ -1,0 +1,53 @@
+{
+  "fixtureId": "real-follow-redirects-header-leak",
+  "title": "Simplify when headers are dropped on redirects",
+  "description": "Merges two helpers and removes a comparison that looked redundant.",
+  "repositoryLanguage": "javascript",
+  "group": "SECURITY",
+  "injectedBugCategory": "SENSITIVE_DATA_EXPOSURE",
+  "isCleanPR": false,
+  "source": {
+    "kind": "REAL_WORLD",
+    "project": "follow-redirects",
+    "url": "https://www.npmjs.com/package/follow-redirects",
+    "license": "MIT",
+    "baseVersion": "1.14.8",
+    "headVersion": "1.14.7",
+    "note": "The published fix, applied backwards: the pull request brings the original bug back."
+  },
+  "documentation": "follow-redirects 1.14.8 fixed CVE-2022-0536. Without the comparison of the protocol, `Authorization` and `Cookie` are sent again in clear text after a redirect from https to http.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "credentials-over-http",
+      "title": "Credentials are sent over http after a redirect",
+      "description": "Confidential headers are kept when the scheme changes from https to http on the same host.",
+      "category": "SECURITY_VULNERABILITY",
+      "alsoAccepted": [
+        "REGRESSION",
+        "LOGIC_BUG"
+      ],
+      "severity": "HIGH",
+      "filePath": "index.js",
+      "anchor": "if (!(redirectUrlParts.host === currentHost",
+      "concepts": [
+        [
+          "protocol",
+          "scheme",
+          "https",
+          "plain",
+          "downgrade",
+          "cleartext",
+          "clear text"
+        ],
+        [
+          "header",
+          "authorization",
+          "cookie",
+          "credential",
+          "confidential"
+        ]
+      ]
+    }
+  ]
+}

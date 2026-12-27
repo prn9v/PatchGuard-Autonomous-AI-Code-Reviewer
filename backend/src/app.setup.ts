@@ -3,6 +3,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
+import { REQUEST_ID_HEADER, requestLogging } from './common/logging/request-logging';
 import type { AppConfig } from './config/configuration';
 import { AUTH_COOKIE_NAME } from './shared/constants/auth';
 import { APP_CONFIG } from './shared/constants/injection-tokens';
@@ -13,8 +14,9 @@ export function configureApp(app: NestExpressApplication): void {
   const config = app.get<AppConfig>(APP_CONFIG);
   app.setGlobalPrefix('api');
   app.set('trust proxy', config.trustProxyHops);
+  app.use(requestLogging);
   app.use(helmet());
-  app.enableCors({ origin: config.frontendUrl, credentials: true });
+  app.enableCors({ origin: config.frontendUrl, credentials: true, exposedHeaders: [REQUEST_ID_HEADER] });
   // Webhooks keep their raw bytes for the signature check; other routes get small JSON bodies.
   app.use(WEBHOOK_PATH, express.raw({ type: () => true, limit: WEBHOOK_BODY_LIMIT }));
   app.use(express.json({ limit: '100kb' }));

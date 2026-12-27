@@ -8,14 +8,24 @@ import { AppModule } from '../../src/app.module';
 import { configureApp, setupSwagger } from '../../src/app.setup';
 import { AuthService } from '../../src/modules/auth/auth.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
+import { RedisService } from '../../src/redis/redis.service';
+import { EVALUATION_QUEUE } from '../../src/shared/constants/evaluations';
+import { REVIEW_QUEUE } from '../../src/shared/constants/reviews';
 import { WEBHOOK_QUEUE } from '../../src/shared/constants/webhooks';
 import { signWebhookBody } from '../../src/shared/utils/webhook-signature';
-import { TEST_WEBHOOK_SECRET } from './constants';
+import { SANDBOX_TOKEN, TEST_WEBHOOK_SECRET } from './constants';
 import { FakeGithub } from './fake-github';
 
 export interface Session {
   id: string;
   token: string;
+}
+
+export interface GeminiSettings {
+  apiKey: string;
+  model: string;
+  /** Google's address when left out. */
+  apiUrl?: string;
 }
 
 /** The whole application on real PostgreSQL and Redis. Only GitHub is replaced. */
@@ -25,9 +35,17 @@ export class TestApp {
     readonly github: FakeGithub,
     readonly prisma: PrismaService,
     readonly queue: Queue,
+    readonly reviewQueue: Queue,
   ) {}
 
-  static async create(): Promise<TestApp> {
+  /** Without Gemini settings no review starts, as in an installation without a key. Without a sandbox, nothing is tested. */
+  static async create(gemini?: GeminiSettings, sandboxUrl = ''): Promise<TestApp> {
+    process.env.SANDBOX_URL = sandboxUrl;
+    process.env.SANDBOX_TOKEN = sandboxUrl && SANDBOX_TOKEN;
+    process.env.GEMINI_API_KEY = gemini?.apiKey ?? '';
+    process.env.GEMINI_MODEL = gemini?.model ?? '';
+    process.env.GEMINI_API_URL = gemini?.apiUrl ?? 'https://generativelanguage.googleapis.com';
+
     const github = new FakeGithub();
     const url = await github.start();
     process.env.GITHUB_API_URL = url;
@@ -39,21 +57,35 @@ export class TestApp {
     configureApp(app);
     setupSwagger(app);
     await app.init();
-    return new TestApp(app, github, app.get(PrismaService), app.get<Queue>(getQueueToken(WEBHOOK_QUEUE)));
+    return new TestApp(app, github, app.get(PrismaService), app.get<Queue>(getQueueToken(WEBHOOK_QUEUE)), app.get<Queue>(getQueueToken(REVIEW_QUEUE)));
   }
 
   async reset(): Promise<void> {
     this.github.reset();
+    await this.clearRedis();
     await this.prisma.$transaction([
       this.prisma.webhookEvent.deleteMany(),
       this.prisma.repository.deleteMany(),
       this.prisma.githubInstallation.deleteMany(),
       this.prisma.user.deleteMany(),
+      this.prisma.evaluationRun.deleteMany(),
+      this.prisma.lLMUsageLog.deleteMany(),
+      this.prisma.systemMetric.deleteMany(),
     ]);
+  }
+
+  /** Rate limits and cached numbers are shared between test files. */
+  private async clearRedis(): Promise<void> {
+    const { client } = this.app.get(RedisService);
+    const prefix = process.env.QUEUE_PREFIX;
+    const keys = [...(await client.keys(`${prefix}:throttle:*`)), ...(await client.keys(`${prefix}:cache:*`))];
+    if (keys.length > 0) await client.del(keys);
   }
 
   async close(): Promise<void> {
     await this.queue.obliterate({ force: true });
+    await this.reviewQueue.obliterate({ force: true });
+    await this.app.get<Queue>(getQueueToken(EVALUATION_QUEUE)).obliterate({ force: true });
     await this.app.close();
     await this.github.stop();
   }

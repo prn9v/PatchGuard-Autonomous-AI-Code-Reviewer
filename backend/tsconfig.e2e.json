@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "outDir": "./dist-e2e", "sourceMap": false },
+  "include": ["test/e2e"]
+}

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { NoPullRequests } from "@/components/pull-requests/pull-requests-view";
+import { Patch } from "@/components/cloth/cloth";
 import { QueryList } from "@/components/shared/query-view";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { PullRequestStatusBadge } from "@/components/shared/status-badges";
@@ -26,11 +27,12 @@ export function LatestPullRequests() {
           {({ data }) => (
             <ul className="divide-y">
               {data.map((pullRequest) => (
-                <li key={pullRequest.id} className="flex items-center gap-3 px-5 py-3 text-sm">
+                <li key={pullRequest.id} className="flex items-center gap-3.5 px-5 py-3 text-sm">
+                  <Patch seed={pullRequest.id} />
                   <span className="min-w-0 flex-1">
                     <Link
                       href={`/pull-requests/${pullRequest.id}`}
-                      className="block truncate font-medium hover:underline"
+                      className="block truncate font-bold hover:underline"
                     >
                       {pullRequest.title}
                     </Link>

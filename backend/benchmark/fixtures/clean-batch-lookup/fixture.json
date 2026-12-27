@@ -1,0 +1,16 @@
+{
+  "fixtureId": "clean-batch-lookup",
+  "title": "Load all authors with one query",
+  "description": "The feed ran one query for each post. It now loads the authors of the page together.",
+  "repositoryLanguage": "python",
+  "group": "CLEAN",
+  "injectedBugCategory": null,
+  "isCleanPR": true,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "A faster query with the same result, also for authors that no longer exist.",
+  "deletedFiles": [],
+  "expectedFindings": []
+}

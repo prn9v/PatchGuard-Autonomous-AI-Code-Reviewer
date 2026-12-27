@@ -9,6 +9,7 @@ import {
   type LucideIcon,
   PauseIcon,
   UnplugIcon,
+  UserCheckIcon,
   XIcon,
 } from "lucide-react";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
@@ -23,6 +24,7 @@ interface StatusStyle {
 export const REVIEW_STATUS: Record<ReviewStatus, StatusStyle> = {
   PENDING: { label: "Pending", variant: "warning", icon: CircleDashedIcon },
   RUNNING: { label: "Running", variant: "info", icon: LoaderIcon },
+  AWAITING_APPROVAL: { label: "Awaiting approval", variant: "warning", icon: UserCheckIcon },
   COMPLETED: { label: "Completed", variant: "success", icon: CheckIcon },
   FAILED: { label: "Failed", variant: "destructive", icon: XIcon },
   CANCELLED: { label: "Cancelled", variant: "neutral", icon: CircleSlashIcon },

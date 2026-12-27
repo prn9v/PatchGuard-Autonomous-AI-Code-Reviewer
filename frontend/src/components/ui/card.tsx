@@ -5,7 +5,7 @@ function Card({ className, ...props }: React.ComponentProps<"section">) {
   return (
     <section
       data-slot="card"
-      className={cn("rounded-lg border bg-card text-card-foreground", className)}
+      className={cn("rounded-lg border bg-card text-card-foreground shadow-[0_1px_0_var(--border)]", className)}
       {...props}
     />
   );
@@ -22,7 +22,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 function CardTitle({ className, ...props }: React.ComponentProps<"h2">) {
-  return <h2 data-slot="card-title" className={cn("text-sm font-semibold", className)} {...props} />;
+  return <h2 data-slot="card-title" className={cn("text-base leading-snug font-bold", className)} {...props} />;
 }
 
 function CardDescription({ className, ...props }: React.ComponentProps<"p">) {

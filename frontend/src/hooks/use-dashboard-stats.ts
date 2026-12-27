@@ -12,5 +12,6 @@ export function useDashboardStats() {
   const pullRequests = usePullRequests(COUNT_ONLY);
   const completed = useReviews({ ...COUNT_ONLY, status: "COMPLETED" });
   const pending = useReviews({ ...COUNT_ONLY, status: "PENDING" });
-  return { repositories, pullRequests, completed, pending };
+  const awaitingApproval = useReviews({ ...COUNT_ONLY, status: "AWAITING_APPROVAL" });
+  return { repositories, pullRequests, completed, pending, awaitingApproval };
 }

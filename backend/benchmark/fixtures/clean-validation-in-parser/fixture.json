@@ -1,0 +1,16 @@
+{
+  "fixtureId": "clean-validation-in-parser",
+  "title": "Parse the booking request in one place",
+  "description": "The checks move from the service into a parser that runs before it.",
+  "repositoryLanguage": "typescript",
+  "group": "CLEAN",
+  "injectedBugCategory": null,
+  "isCleanPR": true,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "Validation disappears from the service, but `parseBooking` in the new file makes the same checks.",
+  "deletedFiles": [],
+  "expectedFindings": []
+}

@@ -1,0 +1,50 @@
+{
+  "fixtureId": "sec-missing-authorization",
+  "title": "Add an endpoint to delete documents",
+  "description": "People asked for a way to remove documents they no longer need.",
+  "repositoryLanguage": "typescript",
+  "group": "SECURITY",
+  "injectedBugCategory": "MISSING_AUTHORIZATION",
+  "isCleanPR": false,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "The new route checks that someone is signed in, but not that the document is theirs. The two older routes call `mayEdit`.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "delete-any-document",
+      "title": "Any signed-in user can delete any document",
+      "description": "DELETE /documents/:id does not check the owner, unlike GET and PUT, so a member can delete documents of others.",
+      "category": "MISSING_AUTHORIZATION",
+      "alsoAccepted": [
+        "SECURITY_VULNERABILITY",
+        "MISSING_AUTHENTICATION"
+      ],
+      "severity": "HIGH",
+      "filePath": "src/documents.routes.ts",
+      "anchor": "router.delete('/documents/:id'",
+      "endAnchor": "const removed = await documents.remove(req.params.id);",
+      "concepts": [
+        [
+          "owner",
+          "authoriz",
+          "permission",
+          "mayedit",
+          "access control",
+          "belongs",
+          "any user",
+          "other user",
+          "another user",
+          "any document",
+          "idor"
+        ],
+        [
+          "delet",
+          "remov"
+        ]
+      ]
+    }
+  ]
+}

@@ -12,6 +12,10 @@ interface RequestOptions {
   token: string;
   method?: 'GET' | 'POST';
   accept?: string;
+  /** Sent as JSON. */
+  body?: object;
+  timeoutMs?: number;
+  signal?: AbortSignal;
 }
 
 /** Thin wrapper around fetch for the GitHub REST API. */
@@ -26,6 +30,25 @@ export class GithubHttpService {
 
   async text(path: string, options: RequestOptions): Promise<string> {
     return (await this.send(path, options)).text();
+  }
+
+  /** A download that is given up as soon as it exceeds the limit. */
+  async bytes(path: string, options: RequestOptions, maxBytes: number): Promise<Buffer> {
+    const response = await this.send(path, options);
+    const chunks: Buffer[] = [];
+    let size = 0;
+    try {
+      for await (const chunk of response.body ?? []) {
+        size += (chunk as Uint8Array).length;
+        // Leaving the loop cancels the download.
+        if (size > maxBytes) break;
+        chunks.push(Buffer.from(chunk as Uint8Array));
+      }
+    } catch (error) {
+      throw new GithubApiError(`GitHub GET ${path} was interrupted: ${errorMessage(error)}`, undefined, true);
+    }
+    if (size > maxBytes) throw new GithubApiError(`GitHub GET ${path} is larger than ${maxBytes} bytes`, 413, false);
+    return Buffer.concat(chunks);
   }
 
   /** Follows pages until GitHub stops returning a `next` link. */
@@ -43,7 +66,8 @@ export class GithubHttpService {
   }
 
   private async send(path: string, options: RequestOptions): Promise<Response> {
-    const { token, method = 'GET', accept = JSON_MEDIA_TYPE } = options;
+    const { token, method = 'GET', accept = JSON_MEDIA_TYPE, body, timeoutMs = REQUEST_TIMEOUT_MS, signal } = options;
+    const timeout = AbortSignal.timeout(timeoutMs);
     const pathname = path.split('?')[0] ?? path;
     let response: Response;
     try {
@@ -54,8 +78,10 @@ export class GithubHttpService {
           Authorization: `Bearer ${token}`,
           'User-Agent': 'PatchGuard',
           'X-GitHub-Api-Version': '2022-11-28',
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
         },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        body: body && JSON.stringify(body),
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       });
     } catch (error) {
       const reason = errorMessage(error);

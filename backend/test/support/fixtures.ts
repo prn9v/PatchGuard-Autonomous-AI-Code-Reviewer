@@ -4,6 +4,7 @@ import type {
   GithubRepositoryResponse,
 } from '../../src/modules/github/github.types';
 import type { FakeGithub } from './fake-github';
+import { CHANGED_FILES, FILES } from './payment-repo';
 
 export const INSTALLATION_ID = 501;
 
@@ -34,7 +35,7 @@ export function pullRequest(
     state: 'open',
     merged: false,
     html_url: `https://github.com/${repo.full_name}/pull/${number}`,
-    user: { login: 'octo-dev', avatar_url: 'https://avatars.example/1' },
+    user: { login: 'octo-dev', avatar_url: 'https://avatars.githubusercontent.com/u/1' },
     head: { ref: `feature-${number}`, sha: sha('a') },
     base: { ref: 'main', sha: sha('0'), repo },
     additions: 12,
@@ -48,6 +49,13 @@ export function pullRequest(
 }
 
 export const sha = (character: string): string => character.repeat(40);
+
+/** A pull request on top of real file contents, so that it can be investigated. */
+export function addReviewablePullRequest(github: FakeGithub, pull: GithubPullRequestResponse): void {
+  addPullRequest(github, pull);
+  github.pulls.get(`${pull.base.repo.full_name}#${pull.number}`)!.files = CHANGED_FILES;
+  github.contents.set(pull.base.repo.full_name, FILES);
+}
 
 export function addPullRequest(github: FakeGithub, pull: GithubPullRequestResponse, fileCount = 1): void {
   github.pulls.set(`${pull.base.repo.full_name}#${pull.number}`, {

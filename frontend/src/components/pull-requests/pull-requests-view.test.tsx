@@ -84,4 +84,32 @@ describe("PullRequestsView", () => {
     expect(await screen.findByText("On page 2")).toBeVisible();
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
   });
+
+  it("reads open pull requests from GitHub on request", async () => {
+    let imported = false;
+    list(() => HttpResponse.json(pageOf(imported ? [pullRequest] : [])));
+    server.use(
+      http.post(`${API}/pull-requests/import`, () => {
+        imported = true;
+        return HttpResponse.json({ data: { finished: true, repositories: 1, updated: 1, failed: [] } });
+      }),
+    );
+    renderWithProviders(<PullRequestsView />);
+    await screen.findByText("No pull requests yet");
+    await userEvent.click(screen.getByRole("button", { name: "Check GitHub now" }));
+    expect(await screen.findByText("Add role check")).toBeVisible();
+    expect(await screen.findByText("1 pull request updated.")).toBeVisible();
+  });
+
+  it.each([
+    [{ finished: true, repositories: 0, updated: 0, failed: [] }, /No repository is connected/],
+    [{ finished: true, repositories: 1, updated: 0, failed: ["acme/api"] }, /read everything: acme\/api/],
+    [{ finished: false, repositories: 0, updated: 0, failed: [] }, /takes a while/],
+  ])("explains the import result %o", async (data, message) => {
+    list(() => HttpResponse.json(pageOf([])));
+    server.use(http.post(`${API}/pull-requests/import`, () => HttpResponse.json({ data })));
+    renderWithProviders(<PullRequestsView />);
+    await userEvent.click(screen.getByRole("button", { name: "Check GitHub now" }));
+    expect(await screen.findByText(message)).toBeVisible();
+  });
 });

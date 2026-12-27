@@ -1,0 +1,46 @@
+{
+  "fixtureId": "logic-incorrect-condition",
+  "title": "Tidy up the free shipping rule",
+  "description": "Pulls the rule into one expression so that it is easier to read.",
+  "repositoryLanguage": "typescript",
+  "group": "LOGIC",
+  "injectedBugCategory": "INCORRECT_CONDITION",
+  "isCleanPR": false,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "Two early returns mean \"or\". The new expression uses \"and\", so members with small orders and guests with large ones now pay for shipping.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "and-instead-of-or",
+      "title": "Free shipping now needs both conditions",
+      "description": "isMember && total replaces two independent conditions, so members with small orders and guests with large orders are charged.",
+      "category": "LOGIC_BUG",
+      "alsoAccepted": [
+        "REGRESSION",
+        "PAYMENT_STATE_TRANSITION"
+      ],
+      "severity": "HIGH",
+      "filePath": "src/shipping.ts",
+      "anchor": "const isFree =",
+      "concepts": [
+        [
+          "&&",
+          "||",
+          "and instead",
+          "both condition",
+          "instead of or",
+          "either",
+          "logical"
+        ],
+        [
+          "shipping",
+          "member",
+          "free"
+        ]
+      ]
+    }
+  ]
+}

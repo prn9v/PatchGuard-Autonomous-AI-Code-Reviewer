@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, PullRequest, PullRequestStatus, ReviewRunStatus } from '@prisma/client';
+import { ApprovalStatus, Prisma, PullRequest, PullRequestStatus, ReviewRunStatus } from '@prisma/client';
 import { Paginated } from '../../common/dto/paginated';
 import { toSkipTake } from '../../common/dto/pagination-query.dto';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -54,8 +54,9 @@ export class ReviewsService {
   /**
    * Makes the review runs match the pull request's current state. Safe to repeat:
    * a commit never gets a second run, however many webhooks mention it.
+   * Returns the run that is waiting for an investigation, if there is one.
    */
-  async reconcile(tx: Prisma.TransactionClient, pullRequest: PullRequest): Promise<void> {
+  async reconcile(tx: Prisma.TransactionClient, pullRequest: PullRequest): Promise<string | null> {
     const { id: pullRequestId, commitSha } = pullRequest;
     const isOpen = pullRequest.status === PullRequestStatus.OPEN;
 
@@ -63,19 +64,25 @@ export class ReviewsService {
     await tx.reviewRun.updateMany({
       where: {
         pullRequestId,
-        status: { in: [ReviewRunStatus.PENDING, ReviewRunStatus.RUNNING] },
+        status: { in: [ReviewRunStatus.PENDING, ReviewRunStatus.RUNNING, ReviewRunStatus.AWAITING_APPROVAL] },
         ...(isOpen ? { commitSha: { not: commitSha } } : {}),
       },
       data: { status: ReviewRunStatus.CANCELLED, completedAt: new Date() },
     });
-    if (!isOpen) return;
+    // Nobody can approve a review that was cancelled.
+    await tx.approvalRequest.updateMany({
+      where: { status: ApprovalStatus.PENDING, reviewRun: { pullRequestId, status: ReviewRunStatus.CANCELLED } },
+      data: { status: ApprovalStatus.CANCELLED, decidedAt: new Date() },
+    });
+    if (!isOpen) return null;
 
     const run = await tx.reviewRun.upsert({
       where: { pullRequestId_commitSha: { pullRequestId, commitSha } },
       create: { pullRequestId, commitSha },
       update: {},
     });
-    if (run.status === ReviewRunStatus.CANCELLED) {
+    const revive = run.status === ReviewRunStatus.CANCELLED && !run.cancelledByUser;
+    if (revive) {
       // Reopened, or force-pushed back to an earlier commit.
       await tx.reviewRun.update({
         where: { id: run.id },
@@ -88,5 +95,6 @@ export class ReviewsService {
         data: { currentReviewRunId: run.id },
       });
     }
+    return revive || run.status === ReviewRunStatus.PENDING ? run.id : null;
   }
 }

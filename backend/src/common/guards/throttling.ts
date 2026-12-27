@@ -1,5 +1,5 @@
 import type { ExecutionContext } from '@nestjs/common';
-import type { ThrottlerModuleOptions } from '@nestjs/throttler';
+import type { ThrottlerOptions } from '@nestjs/throttler';
 import type { Request } from 'express';
 
 const MINUTE_MS = 60_000;
@@ -16,7 +16,7 @@ function loginEmail(request: Request): string | undefined {
  * no trusted load balancer sets it, so `account` also limits password guesses
  * per email, wherever they come from.
  */
-export const THROTTLERS: ThrottlerModuleOptions = [
+export const THROTTLERS: ThrottlerOptions[] = [
   { name: 'default', ttl: MINUTE_MS, limit: 300 },
   {
     name: 'account',

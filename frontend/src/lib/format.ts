@@ -22,6 +22,14 @@ export const formatDateTime = (iso: string): string => absolute.format(new Date(
 
 export const formatCount = (value: number): string => value.toLocaleString("en");
 
+export function formatDuration(milliseconds: number): string {
+  const seconds = milliseconds / 1000;
+  if (seconds < 1) return `${Math.round(milliseconds)} ms`;
+  if (seconds < 59.95) return `${seconds.toFixed(1)} s`;
+  const whole = Math.round(seconds);
+  return `${Math.floor(whole / 60)} min ${whole % 60} s`;
+}
+
 export const shortSha = (sha: string): string => sha.slice(0, 7);
 
 export const plural = (count: number, one: string, many = `${one}s`): string =>

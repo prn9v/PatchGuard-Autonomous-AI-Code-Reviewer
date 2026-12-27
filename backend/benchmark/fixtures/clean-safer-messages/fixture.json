@@ -1,0 +1,16 @@
+{
+  "fixtureId": "clean-safer-messages",
+  "title": "Clearer wording when a payment is refused",
+  "description": "Only changes texts and a comment.",
+  "repositoryLanguage": "typescript",
+  "group": "CLEAN",
+  "injectedBugCategory": null,
+  "isCleanPR": true,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "A change of wording in a file about payments. Sensitive names alone are not a defect.",
+  "deletedFiles": [],
+  "expectedFindings": []
+}

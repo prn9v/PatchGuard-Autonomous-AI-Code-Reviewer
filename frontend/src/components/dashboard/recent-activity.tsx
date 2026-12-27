@@ -2,6 +2,7 @@
 
 import { ActivityIcon } from "lucide-react";
 import Link from "next/link";
+import { Patch } from "@/components/cloth/cloth";
 import { QueryList } from "@/components/shared/query-view";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { EmptyState } from "@/components/shared/states";
@@ -29,11 +30,12 @@ export function RecentActivity() {
           {({ data }) => (
             <ul className="divide-y">
               {data.map(({ id, status, commitSha, createdAt, pullRequest }) => (
-                <li key={id} className="flex items-center gap-3 px-5 py-3 text-sm">
+                <li key={id} className="flex items-center gap-3.5 px-5 py-3 text-sm">
+                  <Patch seed={commitSha} />
                   <span className="min-w-0 flex-1">
                     <Link
-                      href={`/pull-requests/${pullRequest.id}`}
-                      className="block truncate font-medium hover:underline"
+                      href={`/reviews/${id}`}
+                      className="block truncate font-bold hover:underline"
                     >
                       {pullRequest.title}
                     </Link>

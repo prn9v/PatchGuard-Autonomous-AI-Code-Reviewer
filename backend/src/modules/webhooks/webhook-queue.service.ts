@@ -1,6 +1,7 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
 import type { Queue } from 'bullmq';
+import { traceData } from '../../common/logging/request-context';
 import {
   PROCESS_WEBHOOK_JOB,
   WEBHOOK_JOB_ATTEMPTS,
@@ -13,6 +14,7 @@ const ENQUEUE_TIMEOUT_MS = 3_000;
 
 export interface WebhookJobData {
   eventId: string;
+  requestId?: string;
 }
 
 @Injectable()
@@ -35,7 +37,7 @@ export class WebhookQueueService {
     }
     await this.queue.add(
       PROCESS_WEBHOOK_JOB,
-      { eventId },
+      { eventId, ...traceData() },
       {
         jobId: eventId,
         attempts: WEBHOOK_JOB_ATTEMPTS,

@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { currentUserKey } from "@/hooks/use-auth";
 import { githubService } from "@/services/github.service";
+import { pullRequestsService } from "@/services/pull-requests.service";
 
 export function useGithubStatus() {
   return useQuery({ queryKey: ["github", "status"], queryFn: githubService.status });
@@ -32,9 +33,14 @@ export function useCompleteGithubConnection(code: string | null, state: string |
     refetchOnReconnect: false,
     queryFn: async () => {
       const connection = await githubService.connect(code ?? "", state ?? "");
-      for (const queryKey of [["github", "status"], ["repositories"], ["pull-requests"], ["reviews"], currentUserKey]) {
-        void queryClient.invalidateQueries({ queryKey });
-      }
+      const refresh = () => {
+        for (const queryKey of [["github", "status"], ["repositories"], ["pull-requests"], ["reviews"], currentUserKey]) {
+          void queryClient.invalidateQueries({ queryKey });
+        }
+      };
+      refresh();
+      // Pull requests that are already open. The page does not wait, and the regular import covers a failure.
+      void pullRequestsService.import().then(refresh, () => undefined);
       return connection;
     },
   });

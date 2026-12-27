@@ -17,6 +17,8 @@ describe("GithubCallback", () => {
         bodies.push(await request.json());
         return HttpResponse.json({ data: { githubLogin: "ada", repositoryCount: 2 } });
       }),
+      // Importing the open pull requests may fail without hiding the connection.
+      http.post(`${API}/pull-requests/import`, () => failure(500, "Internal server error")),
     );
     renderWithProviders(
       <StrictMode>

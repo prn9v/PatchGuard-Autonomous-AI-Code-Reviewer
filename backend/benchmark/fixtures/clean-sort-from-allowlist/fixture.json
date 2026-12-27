@@ -1,0 +1,16 @@
+{
+  "fixtureId": "clean-sort-from-allowlist",
+  "title": "Sort products by price or name",
+  "description": "Adds a sort parameter to the product list. Only known columns are accepted.",
+  "repositoryLanguage": "python",
+  "group": "CLEAN",
+  "injectedBugCategory": null,
+  "isCleanPR": true,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "The SQL text is built with an f-string, which looks like an injection. The column can only be one of two constants.",
+  "deletedFiles": [],
+  "expectedFindings": []
+}

@@ -3,8 +3,10 @@
 import { ExternalLinkIcon, FileXIcon, ScanSearchIcon } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
+import { Patch } from "@/components/cloth/cloth";
 import { FileDiff, LineCounts } from "@/components/pull-requests/file-diff";
 import { Branches } from "@/components/pull-requests/pull-request-table";
+import { FindingsPanel } from "@/components/reviews/findings-panel";
 import { Pagination } from "@/components/shared/pagination";
 import { QueryList } from "@/components/shared/query-view";
 import { RelativeTime } from "@/components/shared/relative-time";
@@ -52,8 +54,10 @@ export function PullRequestDetailView({ id }: { id: string }) {
 
 function Detail({ pullRequest }: { pullRequest: PullRequestDetail }) {
   return (
-    <div className="grid grid-cols-1 gap-6">
-      <header className="grid gap-3">
+    <div className="arrive grid grid-cols-1 gap-6">
+      <header className="stitch-b flex items-start gap-5 pb-6">
+        <Patch seed={pullRequest.id} className="hidden size-24 rounded-md p-2 sm:block" />
+        <div className="grid min-w-0 flex-1 gap-3">
         <p className="text-sm text-muted-foreground">
           <Link
             href={`/pull-requests?repository=${pullRequest.repository.id}`}
@@ -64,7 +68,7 @@ function Detail({ pullRequest }: { pullRequest: PullRequestDetail }) {
           #{pullRequest.prNumber}
         </p>
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <h1 className="max-w-3xl min-w-0 text-xl font-semibold tracking-tight text-balance break-words">
+          <h1 className="max-w-3xl min-w-0 font-display text-[1.75rem] leading-tight text-balance break-words">
             {pullRequest.title}
           </h1>
           <Button asChild variant="outline" size="sm">
@@ -80,6 +84,7 @@ function Detail({ pullRequest }: { pullRequest: PullRequestDetail }) {
             {pullRequest.author} opened this <RelativeTime value={pullRequest.createdAt} />
           </span>
           <Branches source={pullRequest.sourceBranch} target={pullRequest.targetBranch} />
+        </div>
         </div>
       </header>
 
@@ -98,12 +103,7 @@ function Detail({ pullRequest }: { pullRequest: PullRequestDetail }) {
             <Commits commits={pullRequest.commits} total={pullRequest.commitCount} />
           </TabsContent>
           <TabsContent value="findings">
-            <Card>
-              <EmptyState icon={ScanSearchIcon} title="No findings to show">
-                The AI review engine is not part of this version. Bugs, security problems and
-                regressions it finds will be listed here.
-              </EmptyState>
-            </Card>
+            <Findings pullRequest={pullRequest} />
           </TabsContent>
           <TabsContent value="description">
             <Card className="p-5">
@@ -146,6 +146,30 @@ function Files({ pullRequest }: { pullRequest: PullRequestDetail }) {
         )}
       </QueryList>
     </Card>
+  );
+}
+
+function Findings({ pullRequest }: { pullRequest: PullRequestDetail }) {
+  const review = pullRequest.reviews.find(({ commitSha }) => commitSha === pullRequest.commitSha);
+  if (!review) {
+    return (
+      <Card>
+        <EmptyState icon={ScanSearchIcon} title="No findings to show">
+          The current commit has no review. Open pull requests are reviewed after each push.
+        </EmptyState>
+      </Card>
+    );
+  }
+  return (
+    <div className="grid grid-cols-1 gap-4">
+      <p className="text-sm text-muted-foreground">
+        {review.summary ?? "The investigation of this commit has no result yet."}{" "}
+        <Link href={`/reviews/${review.id}`} className="font-medium text-foreground hover:underline">
+          Open the investigation
+        </Link>
+      </p>
+      <FindingsPanel reviewId={review.id} reviewStatus={review.status} />
+    </div>
   );
 }
 
@@ -223,7 +247,9 @@ function ReviewHistory({ reviews }: { reviews: ReviewSummary[] }) {
       {reviews.map((review) => (
         <li key={review.id} className="flex items-center justify-between gap-3 text-sm">
           <span>
-            <code className="text-xs">{shortSha(review.commitSha)}</code>
+            <Link href={`/reviews/${review.id}`} className="hover:underline">
+              <code className="text-xs">{shortSha(review.commitSha)}</code>
+            </Link>
             <span className="block text-xs text-muted-foreground">
               <RelativeTime value={review.createdAt} />
             </span>

@@ -1,5 +1,6 @@
-import { getData, getPage } from "@/lib/api";
+import { getData, getPage, postData } from "@/lib/api";
 import type {
+  ImportResult,
   PullRequest,
   PullRequestDetail,
   PullRequestFile,
@@ -20,6 +21,8 @@ export interface PullRequestQuery {
 }
 
 export const pullRequestsService = {
+  /** Reads open pull requests from GitHub, without waiting for a webhook. */
+  import: () => postData<ImportResult>("/pull-requests/import"),
   list: (params: PullRequestQuery) => getPage<PullRequest>("/pull-requests", { params }),
   get: (id: string) => getData<PullRequestDetail>(`/pull-requests/${encodeURIComponent(id)}`),
   files: (id: string, params: { page: number; pageSize: number }) =>

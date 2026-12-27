@@ -1,0 +1,56 @@
+{
+  "fixtureId": "real-deepmerge-null-prototype",
+  "title": "Call propertyIsEnumerable on the target itself",
+  "description": "Shorter, and it does the same.",
+  "repositoryLanguage": "javascript",
+  "group": "LOGIC",
+  "injectedBugCategory": "NULL_HANDLING",
+  "isCleanPR": false,
+  "source": {
+    "kind": "REAL_WORLD",
+    "project": "deepmerge",
+    "url": "https://www.npmjs.com/package/deepmerge",
+    "license": "MIT",
+    "baseVersion": "4.3.0",
+    "headVersion": "4.2.2",
+    "note": "The published fix, applied backwards: the pull request brings the original bug back."
+  },
+  "documentation": "deepmerge 4.3.0 fixed a crash. Objects made with `Object.create(null)` have no `propertyIsEnumerable` method, so calling it on the target throws a TypeError.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "null-prototype-crash",
+      "title": "Objects without a prototype crash the merge",
+      "description": "target.propertyIsEnumerable does not exist on Object.create(null), so a TypeError is thrown.",
+      "category": "LOGIC_BUG",
+      "alsoAccepted": [
+        "REGRESSION",
+        "ERROR_HANDLING",
+        "API_CONTRACT"
+      ],
+      "severity": "MEDIUM",
+      "filePath": "index.js",
+      "anchor": "return target.propertyIsEnumerable(symbol)",
+      "concepts": [
+        [
+          "object.create(null)",
+          "null prototype",
+          "null-prototype",
+          "no prototype",
+          "without a prototype",
+          "without prototype",
+          "prototype-less",
+          "inherit",
+          "shadow",
+          "overrid"
+        ],
+        [
+          "propertyisenumerable",
+          "typeerror",
+          "throw",
+          "crash"
+        ]
+      ]
+    }
+  ]
+}

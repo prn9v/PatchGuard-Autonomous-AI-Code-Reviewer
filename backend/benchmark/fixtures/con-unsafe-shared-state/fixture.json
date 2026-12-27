@@ -1,0 +1,55 @@
+{
+  "fixtureId": "con-unsafe-shared-state",
+  "title": "Reuse the report builder",
+  "description": "Creating the builder for each request was wasteful, so there is one for the module now.",
+  "repositoryLanguage": "python",
+  "group": "CONCURRENCY",
+  "injectedBugCategory": "UNSAFE_SHARED_STATE",
+  "isCleanPR": false,
+  "source": {
+    "kind": "SYNTHETIC",
+    "license": "MIT, written for PatchGuard"
+  },
+  "documentation": "The builder keeps its rows. Shared by all requests, it puts the figures of earlier customers into later reports.",
+  "deletedFiles": [],
+  "expectedFindings": [
+    {
+      "id": "shared-builder",
+      "title": "Reports contain the data of other customers",
+      "description": "The module-level builder keeps rows between requests and is shared by threads.",
+      "category": "CONCURRENCY",
+      "alsoAccepted": [
+        "RACE_CONDITION",
+        "SECURITY_VULNERABILITY",
+        "LOGIC_BUG",
+        "REGRESSION"
+      ],
+      "severity": "CRITICAL",
+      "filePath": "reports/handler.py",
+      "anchor": "builder = ReportBuilder()",
+      "endAnchor": "builder.add(f\"Customer {customer}\", len(figures))",
+      "concepts": [
+        [
+          "shared",
+          "module-level",
+          "module level",
+          "global",
+          "state",
+          "singleton",
+          "between request",
+          "across request",
+          "accumul",
+          "never reset",
+          "not reset",
+          "never cleared"
+        ],
+        [
+          "report",
+          "row",
+          "customer",
+          "request"
+        ]
+      ]
+    }
+  ]
+}

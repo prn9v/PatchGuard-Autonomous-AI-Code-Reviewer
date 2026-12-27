@@ -1,0 +1,26 @@
+#!/bin/sh
+# Downloads what an offline `mvn test` needs. Arguments are Maven options from the sandbox service.
+# The project's pom.xml files are present, but none of its source code.
+set -eu
+PLUGIN=org.apache.maven.plugins:maven-dependency-plugin:3.8.1
+mvn -B -ntp "$@" "$PLUGIN:go-offline"
+
+repository=
+for option in "$@"; do
+  case "$option" in -Dmaven.repo.local=*) repository=${option#-Dmaven.repo.local=} ;; esac
+done
+
+# fetch <group> <artifact> <directory whose subdirectories are versions>
+fetch() {
+  group=$1 artifact=$2
+  for directory in "$3"/*/; do
+    [ -d "$directory" ] || continue
+    mvn -B -ntp -q -f /opt/patchguard/artifact.pom.xml -s /work/deps/settings.xml "-Dmaven.repo.local=$repository" \
+      "-Dwanted.group=$group" "-Dwanted.artifact=$artifact" "-Dwanted.version=$(basename "$directory")" "$PLUGIN:resolve" ||
+      echo "Not available: $artifact $(basename "$directory")" >&2
+  done
+}
+# Surefire picks its JUnit support at run time, so go-offline does not know about it.
+fetch org.apache.maven.surefire surefire-junit-platform "$repository/org/apache/maven/plugins/maven-surefire-plugin"
+fetch org.apache.maven.surefire surefire-junit4 "$repository/org/apache/maven/plugins/maven-surefire-plugin"
+fetch org.junit.platform junit-platform-launcher "$repository/org/junit/platform/junit-platform-engine"

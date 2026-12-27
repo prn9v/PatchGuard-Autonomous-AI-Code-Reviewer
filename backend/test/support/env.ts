@@ -19,4 +19,8 @@ Object.assign(process.env, {
   GITHUB_APP_CLIENT_SECRET: 'client-secret',
   GITHUB_APP_PRIVATE_KEY: privateKey.export({ type: 'pkcs1', format: 'pem' }).toString(),
   GITHUB_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET,
+  // Set by the tests that use a sandbox.
+  SANDBOX_URL: '',
+  // Tests start the import themselves.
+  GITHUB_IMPORT_INTERVAL_MINUTES: '0',
 });
