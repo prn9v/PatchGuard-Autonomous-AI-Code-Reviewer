@@ -51,14 +51,14 @@ export function TimeChart({ label, data, x, series, formatX, formatY, domain, ki
         isAnimationActive={false}
         content={({ active, payload, label: at }) =>
           active && payload?.length ? (
-            <div className="rounded-md border bg-popover px-3 py-2 text-xs shadow-sm">
+            <div className="rounded-md border bg-popover px-3 py-2 text-xs shadow-lg shadow-indigo/15">
               <p className="mb-1 text-muted-foreground">{formatX(String(at))}</p>
               {series.map(({ key, label: name }, index) => {
                 const value = (payload[0]?.payload as Record<string, unknown> | undefined)?.[key];
                 return (
                   <p key={key} className="flex items-center gap-2">
                     <Swatch index={index} />
-                    <span className="font-semibold tabular-nums">{typeof value === "number" ? formatY(value) : "No data"}</span>
+                    <span className="font-bold tabular-nums">{typeof value === "number" ? formatY(value) : "No data"}</span>
                     <span className="text-muted-foreground">{name}</span>
                   </p>
                 );

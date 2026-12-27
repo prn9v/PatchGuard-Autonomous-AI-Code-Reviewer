@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { contentSecurityPolicy, NONCE_HEADER } from "@/lib/content-security-policy";
+import { SESSION_COOKIE } from "@/lib/session";
 
-const SESSION_COOKIE = "patchguard_token";
 const DEFAULT_API_URL = "http://localhost:4000";
 const NEEDS_SESSION = /^\/(dashboard|repositories|pull-requests|reviews|analytics|evaluations|settings)(\/|$)/;
 

@@ -3,6 +3,7 @@
 import { ExternalLinkIcon, FileXIcon, ScanSearchIcon } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
+import { Patch } from "@/components/cloth/cloth";
 import { FileDiff, LineCounts } from "@/components/pull-requests/file-diff";
 import { Branches } from "@/components/pull-requests/pull-request-table";
 import { FindingsPanel } from "@/components/reviews/findings-panel";
@@ -53,8 +54,10 @@ export function PullRequestDetailView({ id }: { id: string }) {
 
 function Detail({ pullRequest }: { pullRequest: PullRequestDetail }) {
   return (
-    <div className="grid grid-cols-1 gap-6">
-      <header className="grid gap-3">
+    <div className="arrive grid grid-cols-1 gap-6">
+      <header className="stitch-b flex items-start gap-5 pb-6">
+        <Patch seed={pullRequest.id} className="hidden size-24 rounded-md p-2 sm:block" />
+        <div className="grid min-w-0 flex-1 gap-3">
         <p className="text-sm text-muted-foreground">
           <Link
             href={`/pull-requests?repository=${pullRequest.repository.id}`}
@@ -65,7 +68,7 @@ function Detail({ pullRequest }: { pullRequest: PullRequestDetail }) {
           #{pullRequest.prNumber}
         </p>
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <h1 className="max-w-3xl min-w-0 text-xl font-semibold tracking-tight text-balance break-words">
+          <h1 className="max-w-3xl min-w-0 font-display text-[1.75rem] leading-tight text-balance break-words">
             {pullRequest.title}
           </h1>
           <Button asChild variant="outline" size="sm">
@@ -81,6 +84,7 @@ function Detail({ pullRequest }: { pullRequest: PullRequestDetail }) {
             {pullRequest.author} opened this <RelativeTime value={pullRequest.createdAt} />
           </span>
           <Branches source={pullRequest.sourceBranch} target={pullRequest.targetBranch} />
+        </div>
         </div>
       </header>
 

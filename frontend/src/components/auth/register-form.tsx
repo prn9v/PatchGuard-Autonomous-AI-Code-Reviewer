@@ -26,7 +26,7 @@ export function RegisterForm() {
       className="grid gap-4"
       onSubmit={handleSubmit(({ name, email, password }) => signUp.mutate({ name, email, password }))}
     >
-      <h1 className="text-lg font-semibold">Create an account</h1>
+      <h1 className="mb-2 font-display text-3xl leading-tight">Create an account</h1>
       {signUp.error && <FormError message={signUp.error.message} />}
       <FormField
         id="name"
@@ -60,7 +60,7 @@ export function RegisterForm() {
         error={errors.confirmPassword?.message}
         {...register("confirmPassword")}
       />
-      <Button type="submit" disabled={signUp.isPending}>
+      <Button type="submit" size="lg" className="mt-1" disabled={signUp.isPending}>
         {signUp.isPending ? "Creating account…" : "Create account"}
       </Button>
       <p className="text-center text-sm text-muted-foreground">

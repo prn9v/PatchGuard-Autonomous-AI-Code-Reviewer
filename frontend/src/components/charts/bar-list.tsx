@@ -20,7 +20,7 @@ export function BarList({ items, max }: { items: BarItem[]; max?: number }) {
               {label}
               {note && <span className="ml-2 text-xs text-muted-foreground">{note}</span>}
             </span>
-            <span className={value === null ? "shrink-0 text-xs text-muted-foreground" : "shrink-0 font-medium tabular-nums"}>{text}</span>
+            <span className={value === null ? "shrink-0 text-xs text-muted-foreground" : "shrink-0 font-bold tabular-nums"}>{text}</span>
           </div>
           <div className="h-2">
             {value !== null && value > 0 && (

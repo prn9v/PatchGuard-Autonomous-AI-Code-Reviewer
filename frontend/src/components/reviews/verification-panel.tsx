@@ -61,7 +61,7 @@ function Totals({ runs }: { runs: VerificationRun[] }) {
         {totals.map(([label, value]) => (
           <div key={label}>
             <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="mt-1 text-lg font-semibold tabular-nums">{value}</dd>
+            <dd className="mt-1.5 font-display text-xl leading-none">{value}</dd>
           </div>
         ))}
       </dl>

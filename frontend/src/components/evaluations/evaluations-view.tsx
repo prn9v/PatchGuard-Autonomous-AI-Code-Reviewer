@@ -35,7 +35,7 @@ export function EvaluationsView() {
   const isAdmin = user?.role === "ADMIN";
   const count = (matches: (fixture: NonNullable<typeof benchmark>["fixtures"][number]) => boolean) => String(benchmark?.fixtures.filter(matches).length ?? "–");
   return (
-    <div className="grid grid-cols-1 gap-6">
+    <div className="arrive grid grid-cols-1 gap-6">
       <PageHeader
         title="Evaluations"
         description="How well PatchGuard finds bugs, measured on pull requests whose bugs are known."

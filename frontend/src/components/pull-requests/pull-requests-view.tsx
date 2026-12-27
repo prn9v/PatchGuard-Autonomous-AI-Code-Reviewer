@@ -43,7 +43,7 @@ export function PullRequestsView() {
     setParams({ search: undefined, status: undefined, review: undefined, repository: undefined });
 
   return (
-    <div className="grid grid-cols-1 gap-6">
+    <div className="arrive grid grid-cols-1 gap-6">
       <PageHeader
         title="Pull requests"
         description="Read from GitHub every few minutes, and at once when a webhook arrives."

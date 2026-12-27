@@ -15,12 +15,12 @@ export function Avatar({
   return (
     <AvatarPrimitive.Root
       data-slot="avatar"
-      className={cn("flex size-6 shrink-0 overflow-hidden rounded-full", className)}
+      className={cn("flex size-6 shrink-0 overflow-hidden rounded-sm", className)}
     >
       {src && <AvatarPrimitive.Image src={src} alt="" className="size-full object-cover" />}
       <AvatarPrimitive.Fallback
         aria-hidden
-        className="flex size-full items-center justify-center bg-secondary text-[0.65rem] font-semibold uppercase"
+        className="flex size-full items-center justify-center bg-secondary text-[0.65rem] font-bold uppercase"
       >
         {name.slice(0, 1)}
       </AvatarPrimitive.Fallback>

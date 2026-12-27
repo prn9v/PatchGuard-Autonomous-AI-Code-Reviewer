@@ -112,7 +112,7 @@ export function FindingItem({ finding, children }: { finding: Finding; children?
   const verification = VERIFICATION[finding.verificationStatus];
   const rejected = finding.status === "REJECTED";
   return (
-    <article className="grid grid-cols-1 gap-4 px-5 py-5">
+    <article className="grid grid-cols-1 gap-5 px-5 py-6 sm:px-6">
       <header className="grid gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={SEVERITY[finding.severity].variant}>{SEVERITY[finding.severity].label}</Badge>
@@ -132,7 +132,7 @@ export function FindingItem({ finding, children }: { finding: Finding; children?
             {Math.round(finding.confidence * 100)}% confidence
           </span>
         </div>
-        <h3 className="text-sm font-semibold break-words">{finding.title}</h3>
+        <h3 className="mt-1 text-xl leading-snug font-extrabold text-balance break-words">{finding.title}</h3>
         <code className="text-xs break-all text-muted-foreground">
           {finding.filePath}:{lines(finding.lineNumber, finding.endLine)}
         </code>
@@ -177,7 +177,7 @@ export function FindingItem({ finding, children }: { finding: Finding; children?
 
 function EvidenceQuote({ evidence }: { evidence: Evidence }) {
   return (
-    <li className="overflow-hidden rounded-md border">
+    <li className="overflow-hidden rounded-md border border-l-4 border-l-stitch">
       <p className="border-b bg-muted px-3 py-1.5 text-xs break-all text-muted-foreground">
         <code>
           {evidence.filePath}:{lines(evidence.startLine, evidence.endLine)}
@@ -194,7 +194,7 @@ function EvidenceQuote({ evidence }: { evidence: Evidence }) {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="grid grid-cols-1 gap-1.5">
-      <h4 className="text-xs font-medium text-muted-foreground">{title}</h4>
+      <h4 className="text-sm font-bold">{title}</h4>
       {children}
     </section>
   );

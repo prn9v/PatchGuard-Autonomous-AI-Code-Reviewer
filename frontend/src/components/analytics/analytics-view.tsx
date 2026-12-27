@@ -31,7 +31,7 @@ export function AnalyticsView() {
   const query = { from: startOfPeriod(period), repositoryId };
 
   return (
-    <div className="grid grid-cols-1 gap-6">
+    <div className="arrive grid grid-cols-1 gap-6">
       <PageHeader title="Analytics" description="Computed from your stored reviews and benchmark runs. Days are counted in UTC." />
       <div className="flex flex-wrap items-center gap-2">
         <Select value={period} onValueChange={(value) => setParams({ period: value === DEFAULT_PERIOD ? undefined : value })}>

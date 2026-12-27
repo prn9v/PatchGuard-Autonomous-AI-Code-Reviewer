@@ -33,7 +33,7 @@ const ITEMS: Item[] = [
 export function Nav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   return (
-    <nav aria-label="Main" className="flex flex-1 flex-col gap-0.5 px-3 py-2">
+    <nav aria-label="Main" className="relative flex flex-1 flex-col gap-1 px-3 py-2">
       {ITEMS.map(({ href, label, icon: Icon, within }) => {
         const active = [href, ...(within ?? [])].some((path) => pathname === path || pathname.startsWith(`${path}/`));
         return (
@@ -43,8 +43,8 @@ export function Nav({ onNavigate }: { onNavigate?: () => void }) {
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
-              active && "bg-accent font-medium text-foreground",
+              "flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-accent/60 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              active && "bg-primary font-bold text-primary-foreground hover:bg-primary hover:text-primary-foreground",
             )}
           >
             <Icon aria-hidden className="size-4" />
