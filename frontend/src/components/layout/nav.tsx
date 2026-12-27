@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  ChartLineIcon,
+  FlaskConicalIcon,
   FolderGit2Icon,
   GitPullRequestIcon,
   LayoutDashboardIcon,
@@ -23,6 +25,8 @@ const ITEMS: Item[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboardIcon },
   { href: "/repositories", label: "Repositories", icon: FolderGit2Icon },
   { href: "/pull-requests", label: "Pull requests", icon: GitPullRequestIcon, within: ["/reviews"] },
+  { href: "/analytics", label: "Analytics", icon: ChartLineIcon },
+  { href: "/evaluations", label: "Evaluations", icon: FlaskConicalIcon },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];
 

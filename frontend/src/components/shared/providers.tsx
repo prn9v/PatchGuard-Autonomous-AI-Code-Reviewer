@@ -36,10 +36,10 @@ function goToLogin() {
   window.location.assign(`/login?${new URLSearchParams({ next: `${pathname}${search}` })}`);
 }
 
-export function Providers({ children }: { children: ReactNode }) {
+export function Providers({ children, nonce }: { children: ReactNode; nonce?: string }) {
   const [queryClient] = useState(() => createQueryClient(goToLogin));
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange nonce={nonce}>
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
       <Toaster />
     </ThemeProvider>

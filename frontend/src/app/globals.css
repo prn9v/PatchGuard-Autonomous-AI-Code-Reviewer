@@ -28,6 +28,10 @@
   --warning: oklch(0.52 0.11 70);
   --info: oklch(0.49 0.12 245);
   --merged: oklch(0.49 0.16 300);
+  /* Checked for color blindness against the card, in this order. */
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
 }
 
 .dark {
@@ -50,6 +54,9 @@
   --warning: oklch(0.8 0.13 80);
   --info: oklch(0.75 0.11 240);
   --merged: oklch(0.76 0.13 300);
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
 }
 
 @theme inline {
@@ -82,6 +89,9 @@
   --color-warning: var(--warning);
   --color-info: var(--info);
   --color-merged: var(--merged);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
 }
 
 @layer base {
